@@ -1,0 +1,47 @@
+<div class="language-selector">
+    <select id="languageSelect" onchange="changeLanguage(this.value)" class="language-dropdown">
+        <option value="en" {% if session.get('language', 'en' )=='en' %}selected{% endif %}>🇬🇧 English</option>
+        <option value="hi" {% if session.get('language')=='hi' %}selected{% endif %}>🇮🇳 हिन्दी</option>
+        <option value="ta" {% if session.get('language')=='ta' %}selected{% endif %}>🇮🇳 தமிழ்</option>
+        <option value="bn" {% if session.get('language')=='bn' %}selected{% endif %}>🇮🇳 বাংলা</option>
+        <option value="te" {% if session.get('language')=='te' %}selected{% endif %}>🇮🇳 తెలుగు</option>
+        <option value="mr" {% if session.get('language')=='mr' %}selected{% endif %}>🇮🇳 मराठी</option>
+        <option value="gu" {% if session.get('language')=='gu' %}selected{% endif %}>🇮🇳 ગુજરાતી</option>
+    </select>
+</div>
+
+<style>
+    .language-selector {
+        margin: 0 10px;
+    }
+
+    .language-dropdown {
+        padding: 6px 10px;
+        border: 1px solid #ddd;
+        border-radius: 4px;
+        font-size: 13px;
+        background: white;
+        cursor: pointer;
+    }
+
+    .language-dropdown:hover {
+        border-color: #d32f2f;
+    }
+
+    @media (max-width: 768px) {
+        .language-selector {
+            margin: 10px 0;
+            width: 100%;
+        }
+
+        .language-dropdown {
+            width: 100%;
+        }
+    }
+</style>
+
+<script>
+    function changeLanguage(lang) {
+        window.location.href = "{{ url_for('set_language', lang='') }}" + lang;
+    }
+</script>

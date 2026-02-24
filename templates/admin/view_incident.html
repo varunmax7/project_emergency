@@ -1,0 +1,370 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="admin-section">
+    <div class="section-header">
+        <h2>Incident #{{ incident.id }} Details</h2>
+        <a href="{{ url_for('admin_incidents') }}" class="back-link">← Back to Incidents</a>
+    </div>
+
+    <div class="incident-details-card">
+        <!-- Severity Banner -->
+        <div class="severity-banner severity-{{ incident.severity }}">
+            {% if incident.severity == 'critical' %}🔴 CRITICAL PRIORITY
+            {% elif incident.severity == 'high' %}🟠 HIGH PRIORITY
+            {% elif incident.severity == 'medium' %}🟡 MEDIUM PRIORITY
+            {% else %}🟢 LOW PRIORITY
+            {% endif %}
+            <span class="ai-tag">AI Classified</span>
+        </div>
+
+        <div class="details-grid">
+            <div class="detail-row">
+                <span class="detail-label">Incident Type:</span>
+                <span class="detail-value">
+                    {% if incident.incident_type == 'Fire' %}🔥
+                    {% elif incident.incident_type == 'Medical' %}🚑
+                    {% elif incident.incident_type == 'Crime' %}👮
+                    {% elif incident.incident_type == 'Accident' %}🚗
+                    {% else %}🚨
+                    {% endif %}
+                    {{ incident.incident_type }}
+                </span>
+            </div>
+
+            <div class="detail-row">
+                <span class="detail-label">Status:</span>
+                <span class="detail-value">
+                    <span class="status-badge status-{{ incident.status }}">
+                        {{ incident.status|upper }}
+                    </span>
+                </span>
+            </div>
+
+            <div class="detail-row">
+                <span class="detail-label">Reported By:</span>
+                <span class="detail-value">
+                    {{ user.name }}<br>
+                    <small>{{ user.phone }} | {{ user.email }}</small>
+                </span>
+            </div>
+
+            <div class="detail-row">
+                <span class="detail-label">Reported On:</span>
+                <span class="detail-value">{{ incident.created_at.strftime('%Y-%m-%d %H:%M:%S') }}</span>
+            </div>
+
+            <div class="detail-row">
+                <span class="detail-label">Last Updated:</span>
+                <span class="detail-value">{{ incident.updated_at.strftime('%Y-%m-%d %H:%M:%S') }}</span>
+            </div>
+
+            <div class="detail-row">
+                <span class="detail-label">Description:</span>
+                <span class="detail-value description">{{ incident.description }}</span>
+            </div>
+
+            <div class="detail-row">
+                <span class="detail-label">Location:</span>
+                <span class="detail-value">
+                    {% if incident.location_address %}
+                    {{ incident.location_address }}<br>
+                    {% endif %}
+                    {% if incident.latitude and incident.longitude %}
+                    Coordinates: {{ incident.latitude|round(6) }}, {{ incident.longitude|round(6) }}
+                    {% endif %}
+                </span>
+            </div>
+
+            <div class="detail-row">
+                <span class="detail-label">AI Analysis:</span>
+                <span class="detail-value ai-analysis">
+                    <p><strong>Severity Classification:</strong> {{ incident.severity|upper }}</p>
+                    <p><strong>Reasoning:</strong> Based on incident type "{{ incident.incident_type }}"
+                        and description keywords, AI assigned {{ incident.severity }} priority.</p>
+                </span>
+            </div>
+        </div>
+
+        <!-- Update Status Form -->
+        <div class="update-status-section">
+            <h3>Update Incident Status</h3>
+            <form method="POST" action="{{ url_for('admin_update_incident', incident_id=incident.id) }}"
+                class="status-form">
+                <select name="status" class="status-select">
+                    <option value="reported" {% if incident.status=='reported' %}selected{% endif %}>Reported</option>
+                    <option value="approved" {% if incident.status=='approved' %}selected{% endif %}>Approved</option>
+                    <option value="dispatched" {% if incident.status=='dispatched' %}selected{% endif %}>Dispatched
+                    </option>
+                    <option value="resolved" {% if incident.status=='resolved' %}selected{% endif %}>Resolved</option>
+                </select>
+                <button type="submit" class="btn btn-primary">Update Status</button>
+            </form>
+        </div>
+
+        <!-- Timeline -->
+        <div class="timeline-section">
+            <h3>Incident Timeline</h3>
+            <div class="timeline">
+                <div class="timeline-item completed">
+                    <span class="timeline-dot"></span>
+                    <div class="timeline-content">
+                        <h4>Reported</h4>
+                        <p>{{ incident.created_at.strftime('%Y-%m-%d %H:%M') }}</p>
+                        <p>AI Classification: {{ incident.severity|upper }}</p>
+                    </div>
+                </div>
+
+                <div class="timeline-item {% if incident.status != 'reported' %}completed{% endif %}">
+                    <span class="timeline-dot"></span>
+                    <div class="timeline-content">
+                        <h4>Approved</h4>
+                        <p>{% if incident.status != 'reported' %}Approved{% else %}Pending approval{% endif %}</p>
+                    </div>
+                </div>
+
+                <div class="timeline-item {% if incident.status in ['dispatched', 'resolved'] %}completed{% endif %}">
+                    <span class="timeline-dot"></span>
+                    <div class="timeline-content">
+                        <h4>Dispatched</h4>
+                        <p>{% if incident.status in ['dispatched', 'resolved'] %}Responder dispatched{% else %}Waiting
+                            for dispatch{% endif %}</p>
+                    </div>
+                </div>
+
+                <div class="timeline-item {% if incident.status == 'resolved' %}completed{% endif %}">
+                    <span class="timeline-dot"></span>
+                    <div class="timeline-content">
+                        <h4>Resolved</h4>
+                        <p>{% if incident.status == 'resolved' %}Case closed{% else %}In progress{% endif %}</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Assignments Section -->
+        <div class="assignments-section">
+            <h3>Assigned Responders</h3>
+
+            {% if incident.assignments %}
+            <div class="assigned-responders">
+                {% for assignment in incident.assignments %}
+                <div class="assignment-item">
+                    <div class="responder-info">
+                        <span class="responder-icon">
+                            {% if assignment.responder.responder_type == 'ambulance' %}🚑
+                            {% elif assignment.responder.responder_type == 'police' %}👮
+                            {% elif assignment.responder.responder_type == 'fire' %}🚒
+                            {% endif %}
+                        </span>
+                        <span class="responder-name">{{ assignment.responder.name }}</span>
+                        <span class="responder-type">{{ assignment.responder.responder_type|title }}</span>
+                    </div>
+                    <div class="assignment-status">
+                        <span class="status-badge status-{{ assignment.status }}">
+                            {{ assignment.status|upper }}
+                        </span>
+                    </div>
+                    <div class="assignment-times">
+                        {% if assignment.responded_at %}
+                        <small>Accepted: {{ assignment.responded_at.strftime('%H:%M') }}</small>
+                        {% endif %}
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+            {% else %}
+            <div class="empty-state small">
+                <p>No responders assigned yet.</p>
+            </div>
+            {% endif %}
+
+            <!-- Assign Button -->
+            {% if incident.status != 'resolved' %}
+            <div class="assign-action">
+                <a href="{{ url_for('assign_responders', incident_id=incident.id) }}" class="btn btn-primary">
+                    {% if incident.assignments %}Add More Responders{% else %}Assign Responders{% endif %}
+                </a>
+            </div>
+            {% endif %}
+        </div>
+
+        <!-- Community Helpers Section -->
+        <div class="helpers-section">
+            <h3>Community Helpers</h3>
+
+            {% if incident.helper_assignments %}
+            <div class="assigned-helpers">
+                {% for assignment in incident.helper_assignments %}
+                <div class="assignment-item helper">
+                    <div class="responder-info">
+                        <span class="responder-icon">👤</span>
+                        <span class="responder-name">{{ assignment.helper.name }}</span>
+                        <span class="responder-type">Verified Citizen</span>
+                    </div>
+                    <div class="assignment-status">
+                        <span class="status-badge status-{{ assignment.status }}">
+                            {{ assignment.status|upper }}
+                        </span>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+            {% else %}
+            <div class="empty-state small">
+                <p>No community helpers assigned yet.</p>
+            </div>
+            {% endif %}
+
+            <!-- Find Helpers Button -->
+            {% if incident.status != 'resolved' %}
+            <div class="assign-action">
+                <a href="{{ url_for('find_helpers', incident_id=incident.id) }}" class="btn btn-secondary">
+                    🔍 Find Nearby Helpers
+                </a>
+            </div>
+            {% endif %}
+        </div>
+
+        <style>
+            .helpers-section {
+                margin: 25px 0;
+                padding: 20px;
+                background: #fff8e1;
+                border: 1px solid #ffe082;
+                border-radius: 4px;
+            }
+
+            .helpers-section h3 {
+                font-size: 16px;
+                margin-bottom: 15px;
+                color: #795548;
+            }
+
+            .assignment-item.helper {
+                border-left: 4px solid #ffc107;
+            }
+
+            .btn-secondary {
+                background: #6c757d;
+                color: white;
+                border: 1px solid #5a6268;
+                padding: 10px 20px;
+                border-radius: 4px;
+                text-decoration: none;
+                display: inline-block;
+            }
+        </style>
+
+        <!-- Approval Button -->
+        {% if incident.status == 'reported' %}
+        <div class="approval-section">
+            <form method="POST" action="{{ url_for('approve_incident', incident_id=incident.id) }}">
+                <button type="submit" class="btn btn-success" onclick="return confirm('Approve this incident?')">
+                    ✅ Approve Incident
+                </button>
+            </form>
+        </div>
+        {% endif %}
+
+        <style>
+            .assignments-section {
+                margin: 25px 0;
+                padding: 20px;
+                background: #f9f9f9;
+                border: 1px solid #ddd;
+                border-radius: 4px;
+            }
+
+            .assignments-section h3 {
+                font-size: 16px;
+                margin-bottom: 15px;
+                color: #333;
+            }
+
+            .assigned-responders {
+                display: flex;
+                flex-direction: column;
+                gap: 10px;
+                margin-bottom: 15px;
+            }
+
+            .assignment-item {
+                display: flex;
+                align-items: center;
+                gap: 15px;
+                padding: 10px;
+                background: white;
+                border: 1px solid #ddd;
+                border-radius: 4px;
+            }
+
+            .responder-info {
+                display: flex;
+                align-items: center;
+                gap: 10px;
+                flex: 2;
+            }
+
+            .responder-icon {
+                font-size: 18px;
+            }
+
+            .responder-name {
+                font-weight: bold;
+                font-size: 14px;
+            }
+
+            .responder-type {
+                font-size: 12px;
+                color: #666;
+            }
+
+            .assignment-status {
+                flex: 1;
+            }
+
+            .assignment-times {
+                flex: 1;
+                font-size: 11px;
+                color: #999;
+            }
+
+            .assign-action {
+                margin-top: 15px;
+                text-align: right;
+            }
+
+            .approval-section {
+                margin: 20px 0;
+                text-align: center;
+            }
+
+            .btn-success {
+                background: #28a745;
+                color: white;
+                border: 1px solid #218838;
+                padding: 10px 20px;
+                border-radius: 4px;
+                cursor: pointer;
+            }
+
+            .btn-success:hover {
+                background: #218838;
+            }
+
+            .empty-state.small {
+                padding: 15px;
+                background: white;
+                border: 1px dashed #ddd;
+                text-align: center;
+            }
+        </style>
+
+        <!-- Actions -->
+        <div class="action-buttons">
+            <a href="{{ url_for('admin_incidents') }}" class="btn">Back to List</a>
+        </div>
+    </div>
+</div>
+{% endblock %}

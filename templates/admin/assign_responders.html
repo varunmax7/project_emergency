@@ -1,0 +1,255 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="admin-section">
+    <div class="section-header">
+        <h2>Assign Responders to Incident #{{ incident.id }}</h2>
+        <a href="{{ url_for('admin_view_incident', incident_id=incident.id) }}" class="back-link">← Back to Incident</a>
+    </div>
+
+    <!-- Incident Summary -->
+    <div class="incident-summary">
+        <h3>Incident Details</h3>
+        <div class="summary-grid">
+            <div class="summary-item">
+                <span class="label">Type:</span>
+                <span class="value">
+                    {% if incident.incident_type == 'Fire' %}🔥
+                    {% elif incident.incident_type == 'Medical' %}🚑
+                    {% elif incident.incident_type == 'Crime' %}👮
+                    {% elif incident.incident_type == 'Accident' %}🚗
+                    {% endif %}
+                    {{ incident.incident_type }}
+                </span>
+            </div>
+            <div class="summary-item">
+                <span class="label">Severity:</span>
+                <span class="value">
+                    <span class="severity-badge severity-{{ incident.severity }}">
+                        {{ incident.severity|upper }}
+                    </span>
+                </span>
+            </div>
+            <div class="summary-item">
+                <span class="label">Location:</span>
+                <span class="value">{{ incident.location_address or 'Coordinates captured' }}</span>
+            </div>
+            <div class="summary-item">
+                <span class="label">Description:</span>
+                <span class="value">{{ incident.description[:100] }}...</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Assignment Form -->
+    <form method="POST" action="{{ url_for('assign_responders', incident_id=incident.id) }}" class="assignment-form">
+        <div class="form-section">
+            <h3>Select Responders</h3>
+
+            {% if responders %}
+            <div class="responder-list">
+                {% for responder in responders %}
+                <div class="responder-card">
+                    <label class="checkbox-label">
+                        <input type="checkbox" name="responders" value="{{ responder.id }}" {% if responder.id in
+                            assigned_ids %}checked disabled{% endif %}>
+                        <div class="responder-info">
+                            <div class="responder-header">
+                                <span class="responder-name">{{ responder.name }}</span>
+                                <span class="responder-type">
+                                    {% if responder.responder_type == 'ambulance' %}🚑
+                                    {% elif responder.responder_type == 'police' %}👮
+                                    {% elif responder.responder_type == 'fire' %}🚒
+                                    {% endif %}
+                                    {{ responder.responder_type|title }}
+                                </span>
+                            </div>
+                            <div class="responder-details">
+                                <span class="responder-phone">{{ responder.phone }}</span>
+                                <span class="availability-badge availability-{{ responder.availability }}">
+                                    {{ responder.availability|title }}
+                                </span>
+                            </div>
+                            {% if responder.id in assigned_ids %}
+                            <span class="already-assigned">✓ Already Assigned</span>
+                            {% endif %}
+                        </div>
+                    </label>
+                </div>
+                {% endfor %}
+            </div>
+
+            <div class="form-actions">
+                <button type="submit" class="btn btn-primary">Assign Selected Responders</button>
+                <a href="{{ url_for('admin_view_incident', incident_id=incident.id) }}" class="btn">Cancel</a>
+            </div>
+            {% else %}
+            <div class="empty-state">
+                <p>😕 No available responders found</p>
+                <p>All responders matching this incident type are currently busy.</p>
+                <div class="action-buttons">
+                    <a href="{{ url_for('manage_responders') }}" class="btn">Manage Responders</a>
+                    <a href="{{ url_for('admin_view_incident', incident_id=incident.id) }}" class="btn">Back to
+                        Incident</a>
+                </div>
+            </div>
+            {% endif %}
+        </div>
+    </form>
+
+    <!-- Already Assigned Responders -->
+    {% if assigned_ids %}
+    <div class="assigned-section">
+        <h3>Already Assigned</h3>
+        <div class="assigned-list">
+            {% for responder in responders if responder.id in assigned_ids %}
+            <div class="assigned-item">
+                <span class="responder-name">{{ responder.name }}</span>
+                <span class="responder-type">{{ responder.responder_type|title }}</span>
+                <span class="status-badge status-assigned">Assigned</span>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+</div>
+
+<style>
+    .incident-summary {
+        background: #f9f9f9;
+        border: 1px solid #ddd;
+        padding: 20px;
+        border-radius: 4px;
+        margin-bottom: 25px;
+    }
+
+    .summary-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+        gap: 15px;
+        margin-top: 15px;
+    }
+
+    .summary-item {
+        display: flex;
+        flex-direction: column;
+    }
+
+    .summary-item .label {
+        font-size: 12px;
+        color: #666;
+        margin-bottom: 3px;
+    }
+
+    .summary-item .value {
+        font-size: 14px;
+        color: #333;
+    }
+
+    .responder-list {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        margin: 20px 0;
+    }
+
+    .responder-card {
+        border: 1px solid #ddd;
+        border-radius: 4px;
+        padding: 10px;
+        transition: all 0.2s;
+    }
+
+    .responder-card:hover {
+        background: #f9f9f9;
+        border-color: #d32f2f;
+    }
+
+    .checkbox-label {
+        display: flex;
+        align-items: center;
+        gap: 15px;
+        cursor: pointer;
+    }
+
+    .checkbox-label input[type="checkbox"] {
+        width: 18px;
+        height: 18px;
+    }
+
+    .responder-info {
+        flex: 1;
+    }
+
+    .responder-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 5px;
+    }
+
+    .responder-name {
+        font-weight: bold;
+        color: #333;
+    }
+
+    .responder-type {
+        font-size: 12px;
+        color: #666;
+    }
+
+    .responder-details {
+        display: flex;
+        gap: 15px;
+        font-size: 12px;
+    }
+
+    .responder-phone {
+        color: #999;
+    }
+
+    .already-assigned {
+        display: inline-block;
+        margin-top: 5px;
+        font-size: 11px;
+        color: #28a745;
+        font-weight: bold;
+    }
+
+    .form-actions {
+        display: flex;
+        gap: 10px;
+        margin-top: 20px;
+    }
+
+    .assigned-section {
+        margin-top: 30px;
+        padding-top: 20px;
+        border-top: 2px solid #eee;
+    }
+
+    .assigned-list {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        margin-top: 10px;
+    }
+
+    .assigned-item {
+        display: flex;
+        align-items: center;
+        gap: 15px;
+        padding: 8px;
+        background: #f9f9f9;
+        border-radius: 4px;
+    }
+
+    .status-assigned {
+        background: #17a2b8;
+        color: white;
+        padding: 2px 8px;
+        border-radius: 3px;
+        font-size: 11px;
+    }
+</style>
+{% endblock %}

@@ -1,0 +1,277 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="incident-details">
+    <div class="incident-header">
+        <h2>Incident #{{ incident.id }}</h2>
+        <span class="status-badge status-{{ incident.status }}">
+            {{ incident.status|upper }}
+        </span>
+    </div>
+
+    <div class="severity-banner severity-{{ incident.severity }}">
+        {% if incident.severity == 'critical' %}🔴 CRITICAL
+        {% elif incident.severity == 'high' %}🟠 HIGH
+        {% elif incident.severity == 'medium' %}🟡 MEDIUM
+        {% else %}🟢 LOW
+        {% endif %} PRIORITY
+    </div>
+
+    <div class="incident-card">
+        <div class="incident-info">
+            <div class="info-row">
+                <span class="info-label">Type:</span>
+                <span class="info-value">
+                    {% if incident.incident_type == 'Fire' %}🔥
+                    {% elif incident.incident_type == 'Medical' %}🚑
+                    {% elif incident.incident_type == 'Crime' %}👮
+                    {% elif incident.incident_type == 'Accident' %}🚗
+                    {% endif %}
+                    {{ incident.incident_type }}
+                </span>
+            </div>
+
+            <div class="info-row">
+                <span class="info-label">Reported:</span>
+                <span class="info-value">{{ incident.created_at.strftime('%Y-%m-%d %H:%M') }}</span>
+            </div>
+
+            <div class="info-row">
+                <span class="info-label">Description:</span>
+                <span class="info-value description">{{ incident.description }}</span>
+            </div>
+
+            {% if incident.location_address %}
+            <div class="info-row">
+                <span class="info-label">Address:</span>
+                <span class="info-value">{{ incident.location_address }}</span>
+            </div>
+            {% endif %}
+
+            {% if incident.latitude and incident.longitude %}
+            <div class="info-row">
+                <span class="info-label">Location:</span>
+                <span class="info-value">
+                    <button class="btn-link" onclick="openMap({{ incident.latitude }}, {{ incident.longitude }})">
+                        🗺️ Open in Maps
+                    </button>
+                </span>
+            </div>
+            {% endif %}
+        </div>
+
+        <!-- Your Help Status -->
+        <div class="help-status">
+            <h3>Your Status</h3>
+            <div class="status-display">
+                <span class="status-badge status-{{ assignment.status }}">
+                    {{ assignment.status|upper }}
+                </span>
+                {% if assignment.responded_at %}
+                <p class="responded-time">Accepted: {{ assignment.responded_at.strftime('%H:%M %d/%m') }}</p>
+                {% endif %}
+            </div>
+
+            {% if assignment.status == 'accepted' or assignment.status == 'helping' %}
+            <div class="help-actions">
+                <button class="btn btn-primary" onclick="startHelping()" id="startHelpingBtn" {% if
+                    assignment.status=='helping' %}disabled{% endif %}>
+                    {% if assignment.status == 'helping' %}
+                    ✅ You are helping
+                    {% else %}
+                    🚶 I'm on my way
+                    {% endif %}
+                </button>
+
+                <button class="btn btn-success" onclick="completeHelp()" id="completeHelpBtn">
+                    ✅ Mark as Completed
+                </button>
+            </div>
+            {% endif %}
+        </div>
+
+        <!-- Other Helpers -->
+        {% if other_helpers %}
+        <div class="other-helpers">
+            <h3>Other Helpers</h3>
+            <div class="helpers-list">
+                {% for helper in other_helpers %}
+                <div class="helper-item">
+                    <span class="helper-icon">👤</span>
+                    <span class="helper-name">{{ helper.helper.name }}</span>
+                    <span class="helper-status">{{ helper.status|title }}</span>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+        {% endif %}
+
+        <!-- Safety Tips -->
+        <div class="safety-tips">
+            <h3>⚠️ Safety Tips</h3>
+            <ul>
+                <li>Do not put yourself in danger</li>
+                <li>Wait for official responders if situation is critical</li>
+                <li>Keep emergency services on speed dial</li>
+                <li>Stay on the line with the victim if possible</li>
+                <li>Update your location regularly</li>
+            </ul>
+        </div>
+
+        <div class="action-buttons">
+            <a href="{{ url_for('helper_assignments') }}" class="btn">← Back to Dashboard</a>
+        </div>
+    </div>
+</div>
+
+<script>
+    function openMap(lat, lng) {
+        window.open(`https://www.openstreetmap.org/?mlat=${lat}&mlon=${lng}#map=15/${lat}/${lng}`, '_blank');
+    }
+
+    function startHelping() {
+        if (!confirm('Mark that you are on your way to help?')) return;
+
+        fetch('/helper/assignment/{{ assignment.id }}/status', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({ status: 'helping' })
+        })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    location.reload();
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                alert('Failed to update status');
+            });
+    }
+
+    function completeHelp() {
+        if (!confirm('Mark this help as completed?')) return;
+
+        fetch('/helper/assignment/{{ assignment.id }}/complete', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            }
+        })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    window.location.href = "{{ url_for('helper_assignments') }}";
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                alert('Failed to complete');
+            });
+    }
+</script>
+
+<style>
+    .help-status {
+        margin: 25px 0;
+        padding: 20px;
+        background: #f9f9f9;
+        border: 1px solid #ddd;
+        border-radius: 4px;
+    }
+
+    .help-status h3 {
+        font-size: 16px;
+        margin-bottom: 15px;
+        color: #333;
+    }
+
+    .status-display {
+        margin-bottom: 15px;
+    }
+
+    .responded-time {
+        margin-top: 10px;
+        font-size: 13px;
+        color: #666;
+    }
+
+    .help-actions {
+        display: flex;
+        gap: 10px;
+        flex-wrap: wrap;
+    }
+
+    .other-helpers {
+        margin: 25px 0;
+        padding: 15px;
+        background: #f0f7ff;
+        border: 1px solid #b8daff;
+        border-radius: 4px;
+    }
+
+    .other-helpers h3 {
+        font-size: 15px;
+        margin-bottom: 12px;
+        color: #004085;
+    }
+
+    .helpers-list {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+    }
+
+    .helper-item {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 8px;
+        background: white;
+        border: 1px solid #b8daff;
+        border-radius: 4px;
+    }
+
+    .helper-icon {
+        font-size: 16px;
+    }
+
+    .helper-name {
+        flex: 1;
+        font-size: 13px;
+    }
+
+    .helper-status {
+        font-size: 11px;
+        padding: 2px 8px;
+        background: #e2e3e5;
+        border-radius: 3px;
+    }
+
+    .safety-tips {
+        margin: 25px 0;
+        padding: 15px;
+        background: #fff3cd;
+        border: 1px solid #ffeeba;
+        border-radius: 4px;
+    }
+
+    .safety-tips h3 {
+        font-size: 15px;
+        margin-bottom: 10px;
+        color: #856404;
+    }
+
+    .safety-tips ul {
+        margin-left: 20px;
+        color: #856404;
+        font-size: 13px;
+    }
+
+    .safety-tips li {
+        margin-bottom: 5px;
+    }
+</style>
+{% endblock %}

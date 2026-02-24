@@ -1,0 +1,151 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="admin-section">
+    <div class="section-header">
+        <h2>Incident Management</h2>
+        <a href="{{ url_for('admin_dashboard') }}" class="back-link">← Back to Dashboard</a>
+    </div>
+
+    <!-- Severity Stats -->
+    <div class="severity-stats">
+        <div class="stat-card critical">
+            <div class="stat-icon">🔴</div>
+            <div class="stat-details">
+                <h3>{{ critical_count }}</h3>
+                <p>Critical</p>
+            </div>
+        </div>
+
+        <div class="stat-card high">
+            <div class="stat-icon">🟠</div>
+            <div class="stat-details">
+                <h3>{{ high_count }}</h3>
+                <p>High</p>
+            </div>
+        </div>
+
+        <div class="stat-card medium">
+            <div class="stat-icon">🟡</div>
+            <div class="stat-details">
+                <h3>{{ medium_count }}</h3>
+                <p>Medium</p>
+            </div>
+        </div>
+
+        <div class="stat-card low">
+            <div class="stat-icon">🟢</div>
+            <div class="stat-details">
+                <h3>{{ low_count }}</h3>
+                <p>Low</p>
+            </div>
+        </div>
+
+        <div class="stat-card total">
+            <div class="stat-icon">📊</div>
+            <div class="stat-details">
+                <h3>{{ total_incidents }}</h3>
+                <p>Total</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Filters -->
+    <div class="filters-section">
+        <h3>Filter Incidents</h3>
+        <form method="GET" action="{{ url_for('admin_incidents') }}" class="filter-form">
+            <div class="filter-group">
+                <label for="severity">Severity:</label>
+                <select name="severity" id="severity" onchange="this.form.submit()">
+                    <option value="all" {% if current_severity=='all' %}selected{% endif %}>All Severities</option>
+                    <option value="critical" {% if current_severity=='critical' %}selected{% endif %}>🔴 Critical
+                    </option>
+                    <option value="high" {% if current_severity=='high' %}selected{% endif %}>🟠 High</option>
+                    <option value="medium" {% if current_severity=='medium' %}selected{% endif %}>🟡 Medium</option>
+                    <option value="low" {% if current_severity=='low' %}selected{% endif %}>🟢 Low</option>
+                </select>
+            </div>
+
+            <div class="filter-group">
+                <label for="status">Status:</label>
+                <select name="status" id="status" onchange="this.form.submit()">
+                    <option value="all" {% if current_status=='all' %}selected{% endif %}>All Statuses</option>
+                    <option value="reported" {% if current_status=='reported' %}selected{% endif %}>Reported</option>
+                    <option value="approved" {% if current_status=='approved' %}selected{% endif %}>Approved</option>
+                    <option value="dispatched" {% if current_status=='dispatched' %}selected{% endif %}>Dispatched
+                    </option>
+                    <option value="resolved" {% if current_status=='resolved' %}selected{% endif %}>Resolved</option>
+                </select>
+            </div>
+        </form>
+    </div>
+
+    <!-- Incidents Table -->
+    {% if incidents %}
+    <div class="table-responsive">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Type</th>
+                    <th>Severity</th>
+                    <th>Status</th>
+                    <th>Reporter</th>
+                    <th>Location</th>
+                    <th>Reported</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for incident in incidents %}
+                <tr class="severity-{{ incident.severity }}">
+                    <td>#{{ incident.id }}</td>
+                    <td>
+                        {% if incident.incident_type == 'Fire' %}🔥
+                        {% elif incident.incident_type == 'Medical' %}🚑
+                        {% elif incident.incident_type == 'Crime' %}👮
+                        {% elif incident.incident_type == 'Accident' %}🚗
+                        {% else %}🚨
+                        {% endif %}
+                        {{ incident.incident_type }}
+                    </td>
+                    <td>
+                        <span class="severity-badge severity-{{ incident.severity }}">
+                            {% if incident.severity == 'critical' %}🔴 CRITICAL
+                            {% elif incident.severity == 'high' %}🟠 HIGH
+                            {% elif incident.severity == 'medium' %}🟡 MEDIUM
+                            {% else %}🟢 LOW
+                            {% endif %}
+                        </span>
+                    </td>
+                    <td>
+                        <span class="status-badge status-{{ incident.status }}">
+                            {{ incident.status|upper }}
+                        </span>
+                    </td>
+                    <td>{{ incident.user.name }}</td>
+                    <td>
+                        {% if incident.location_address %}
+                        {{ incident.location_address[:50] }}...
+                        {% else %}
+                        {{ incident.latitude|round(2) }}, {{ incident.longitude|round(2) }}
+                        {% endif %}
+                    </td>
+                    <td>{{ incident.created_at.strftime('%Y-%m-%d %H:%M') }}</td>
+                    <td>
+                        <a href="{{ url_for('admin_view_incident', incident_id=incident.id) }}"
+                            class="btn-small view">View</a>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="empty-state">
+        <p>📭 No incidents found</p>
+        <p>No incidents match your filter criteria.</p>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

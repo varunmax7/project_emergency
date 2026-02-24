@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="landing-hero">
+    <div class="hero-content">
+        <h2>Fast. Reliable. Life-Saving.</h2>
+        <p>Connecting citizens with emergency responders in real-time. AlertAI is your community's safety net.</p>
+
+        <div class="hero-actions">
+            <a href="{{ url_for('register') }}" class="btn btn-primary">Join AlertAI</a>
+            <a href="{{ url_for('login') }}" class="btn">Login to Dashboard</a>
+        </div>
+    </div>
+</div>
+
+<div class="features-section">
+    <div class="feature">
+        <div class="feature-icon">🚨</div>
+        <h3>One-Tap SOS</h3>
+        <p>Send your location and identity to emergency services instantly.</p>
+    </div>
+    <div class="feature">
+        <div class="feature-icon">🛡️</div>
+        <h3>Verified Responders</h3>
+        <p>Only verified government and community responders handle your alerts.</p>
+    </div>
+    <div class="feature">
+        <div class="feature-icon">📱</div>
+        <h3>Real-time Tracking</h3>
+        <p>Track the status of your request and the location of responders.</p>
+    </div>
+</div>
+
+<style>
+    .landing-hero {
+        padding: 60px 20px;
+        text-align: center;
+        background: linear-gradient(135deg, #fff 0%, #fef2f2 100%);
+        border-radius: 8px;
+        margin-bottom: 40px;
+    }
+
+    .hero-content h2 {
+        font-size: 32px;
+        color: #d32f2f;
+        margin-bottom: 15px;
+    }
+
+    .hero-content p {
+        font-size: 18px;
+        color: #666;
+        max-width: 600px;
+        margin: 0 auto 30px;
+    }
+
+    .hero-actions {
+        display: flex;
+        gap: 15px;
+        justify-content: center;
+    }
+
+    .hero-actions .btn {
+        width: auto;
+        min-width: 180px;
+    }
+
+    .features-section {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+        gap: 30px;
+        padding: 20px 0;
+    }
+
+    .feature {
+        text-align: center;
+        padding: 20px;
+    }
+
+    .feature-icon {
+        font-size: 40px;
+        margin-bottom: 15px;
+    }
+
+    .feature h3 {
+        font-size: 20px;
+        margin-bottom: 10px;
+        color: #333;
+    }
+
+    .feature p {
+        color: #666;
+        font-size: 14px;
+    }
+</style>
+{% endblock %}

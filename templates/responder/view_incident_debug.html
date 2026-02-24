@@ -1,0 +1,127 @@
+<!-- MARKER -->
+<!-- FIXED VERSION -->
+{% extends "base.html" %}
+
+{% block content %}
+<div class="incident-details">
+    <div class="incident-header">
+        <h2>Incident #{{ incident.id }}</h2>
+        <span class="status-badge status-{{ incident.status }}">
+            {{ incident.status|upper }}
+        </span>
+    </div>
+
+    <div class="severity-banner severity-{{ incident.severity }}">
+        {% if incident.severity == 'critical' %}🔴 CRITICAL
+        {% elif incident.severity == 'high' %}🟠 HIGH
+        {% elif incident.severity == 'medium' %}🟡 MEDIUM
+        {% else %}🟢 LOW
+        {% endif %} PRIORITY
+    </div>
+
+    <div class="incident-card">
+        <div class="incident-info">
+            <div class="info-row">
+                <span class="info-label">Type:</span>
+                <span class="info-value">
+                    {% if incident.incident_type == 'Fire' %}🔥
+                    {% elif incident.incident_type == 'Medical' %}🚑
+                    {% elif incident.incident_type == 'Crime' %}👮
+                    {% elif incident.incident_type == 'Accident' %}🚗
+                    {% else %}🚨
+                    {% endif %}
+                    {{ incident.incident_type }}
+                </span>
+            </div>
+
+            <div class="info-row">
+                <span class="info-label">Reported:</span>
+                <span class="info-value">{{ incident.created_at.strftime('%Y-%m-%d %H:%M') }}</span>
+            </div>
+
+            <div class="info-row">
+                <span class="info-label">Description:</span>
+                <span class="info-value description">{{ incident.description }}</span>
+            </div>
+
+            {% if incident.location_address %}
+            <div class="info-row">
+                <span class="info-label">Location:</span>
+                <span class="info-value">{{ incident.location_address }}</span>
+            </div>
+            {% endif %}
+
+            {% if incident.latitude and incident.longitude %}
+            <div class="info-row">
+                <span class="info-label">Coordinates:</span>
+                <span class="info-value">
+                    {{ incident.latitude|round(4) }}, {{ incident.longitude|round(4) }}
+                    <button class="btn-small" onclick="openInMaps()">🗺️ Open Map</button>
+                </span>
+            </div>
+            {% endif %}
+        </div>
+
+        <div class="action-buttons">
+            <a href="{{ url_for('responder_dashboard') }}" class="btn">← Back</a>
+            {% set user_assignment = [] %}
+            {% for a in incident.assignments %}
+            {% if a.responder_id == user.id %}
+            {% set _ = user_assignment.append(a) %}
+            {% endif %}
+            {% endfor %}
+
+            {% if user_assignment %}
+            {% set assignment = user_assignment[0] %}
+            {% if assignment.status == 'assigned' %}
+            <button class="btn btn-primary" onclick="updateStatus({{ assignment.id }}, 'accepted')">✅ Accept
+                Incident</button>
+            {% elif assignment.status == 'accepted' %}
+            <button class="btn btn-info" onclick="updateStatus({{ assignment.id }}, 'enroute')">🚗 Mark En
+                Route</button>
+            {% elif assignment.status == 'enroute' %}
+            <button class="btn btn-warning" onclick="updateStatus({{ assignment.id }}, 'onscene')">📍 Arrived at
+                Scene</button>
+            {% elif assignment.status == 'onscene' %}
+            <button class="btn btn-success" onclick="updateStatus({{ assignment.id }}, 'completed')">✅ Mark
+                Completed</button>
+            {% endif %}
+            {% else %}
+            <button class="btn btn-primary" disabled>Not Assigned to You</button>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<script>
+    function updateStatus(assignmentId, status) {
+        if (!confirm(`Mark as ${status}?`)) return;
+
+        fetch(`/responder/assignment/${assignmentId}/update`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({ status: status })
+        })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    location.reload();
+                } else {
+                    alert('Error: ' + (data.error || data.message));
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                alert('Connection error');
+            });
+    }
+
+    function openInMaps() {
+    if (lat && lng) {
+        window.open(`https://www.openstreetmap.org/?mlat=${lat}&mlon=${lng}#map=15/${lat}/${lng}`, '_blank');
+    }
+    }
+</script>
+{% endblock %}

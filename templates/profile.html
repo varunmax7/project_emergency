@@ -1,0 +1,534 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="profile-container">
+    <div class="profile-header">
+        <div class="profile-avatar">
+            {% if user.role == 'responder' %}
+            {% if user.responder_type == 'ambulance' %}🚑
+            {% elif user.responder_type == 'police' %}👮
+            {% elif user.responder_type == 'fire' %}🚒
+            {% endif %}
+            {% else %}
+            👤
+            {% endif %}
+        </div>
+        <div class="profile-info">
+            <h2>{{ user.name }}</h2>
+            <p class="profile-role">
+                {% if user.role == 'responder' %}
+                {{ user.responder_type|title }} Responder
+                {% elif user.role == 'admin' %}
+                👑 Administrator
+                {% else %}
+                Verified Citizen
+                {% endif %}
+            </p>
+            <p class="profile-member">Member since {{ user.created_at.strftime('%B %Y') }}</p>
+        </div>
+    </div>
+
+    {% if leaderboard %}
+    <!-- Stats Cards -->
+    <div class="stats-cards">
+        <div class="stat-card">
+            <div class="stat-value">{{ leaderboard.points }}</div>
+            <div class="stat-label">{{ t('total_points') }}</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-value">#{{ leaderboard.rank or 'N/A' }}</div>
+            <div class="stat-label">{{ t('global_rank') }}</div>
+        </div>
+        {% if user.role == 'responder' %}
+        <div class="stat-card">
+            <div class="stat-value">{{ leaderboard.incidents_handled }}</div>
+            <div class="stat-label">{{ t('incident_handled') }}</div>
+        </div>
+        {% else %}
+        <div class="stat-card">
+            <div class="stat-value">{{ leaderboard.assists_completed }}</div>
+            <div class="stat-label">{{ t('times_helped') }}</div>
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- Badges Section -->
+    <div class="badges-section">
+        <h3>🏅 {{ t('earned_badges') }}</h3>
+        {% if badges %}
+        <div class="badges-grid">
+            {% for badge in badges %}
+            <div class="badge-card">
+                <div class="badge-icon">{{ badge.icon }}</div>
+                <div class="badge-name">{{ badge.name }}</div>
+                <div class="badge-desc">{{ badge.description }}</div>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <p class="no-badges">{{ t('no_badges') }}</p>
+        {% endif %}
+    </div>
+
+    <!-- Certificate Button -->
+    <div class="certificate-section">
+        <h3>📜 Recognition Certificate</h3>
+        <p>Download your certificate of recognition for your contributions.</p>
+        <button class="btn btn-primary" onclick="downloadCertificate()">
+            🏆 {{ t('download_certificate') }}
+        </button>
+    </div>
+    {% endif %}
+
+    <!-- Recent Activity -->
+    <div class="activity-section">
+        <h3>{{ t('recent_activity') }}</h3>
+        {% if activities %}
+        <div class="activity-list">
+            {% for activity in activities %}
+            <div class="activity-item">
+                <div class="activity-icon">
+                    {% if user.role == 'responder' %}🚑{% else %}🤝{% endif %}
+                </div>
+                <div class="activity-meta">
+                    {% if user.role == 'responder' %}
+                    <p>Responded to incident #{{ activity.incident_id }}</p>
+                    {% else %}
+                    <p>Helped with incident #{{ activity.incident_id }}</p>
+                    {% endif %}
+                    <small>{{ activity.completed_at.strftime('%Y-%m-%d %H:%M') }}</small>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <p class="no-activity">No recent activity.</p>
+        {% endif %}
+    </div>
+
+    <!-- SOS History -->
+    <div class="profile-section-card">
+        <h3>🆘 {{ t('sos_history') if t('sos_history') != 'sos_history' else 'SOS History' }}</h3>
+        {% set sos_incidents = user.incidents|selectattr('description', 'contains', 'SOS')|list %}
+        {% if sos_incidents %}
+        <div class="sos-history-list">
+            {% for incident in sos_incidents[:5] %}
+            <div class="sos-history-item">
+                <div class="sos-item-icon">🆘</div>
+                <div class="sos-item-details">
+                    <span class="sos-item-date">{{ incident.created_at.strftime('%d %b %Y, %H:%M') }}</span>
+                    <span class="sos-item-type">{{ t(incident.incident_type|lower) }}</span>
+                </div>
+                <div class="sos-item-status">
+                    <span class="status-badge status-{{ incident.status }}">{{ t(incident.status) }}</span>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <p class="no-data">{{ t('no_sos_history') if t('no_sos_history') != 'no_sos_history' else 'No SOS history
+            recorded.' }}</p>
+        {% endif %}
+    </div>
+
+    <style>
+        .sos-history-list {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            margin-top: 15px;
+        }
+
+        .sos-history-item {
+            display: flex;
+            align-items: center;
+            padding: 12px 15px;
+            background: #fdf2f2;
+            border-radius: 10px;
+            border-left: 4px solid #dc3545;
+        }
+
+        .sos-item-icon {
+            font-size: 20px;
+            margin-right: 15px;
+        }
+
+        .sos-item-details {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .sos-item-date {
+            font-size: 14px;
+            font-weight: 600;
+            color: #333;
+        }
+
+        .sos-item-type {
+            font-size: 12px;
+            color: #666;
+        }
+
+        .sos-item-status {
+            margin-left: 10px;
+        }
+
+        .no-data {
+            color: #999;
+            font-style: italic;
+            text-align: center;
+            padding: 20px;
+        }
+    </style>
+
+    <!-- Contact Info -->
+    <div class="contact-section">
+        <h3>{{ t('contact_information') }}</h3>
+        <div class="contact-grid">
+            <div class="contact-item">
+                <strong>📧 {{ t('email_address') }}:</strong> <span>{{ user.email }}</span>
+            </div>
+            <div class="contact-item">
+                <strong>📞 {{ t('phone_number') }}:</strong> <span>{{ user.phone }}</span>
+            </div>
+            <div class="contact-item">
+                <strong>🆔 {{ t('government_id') }}:</strong> <span>{{ user.government_id }}</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Language Settings -->
+    <div class="profile-section-card">
+        <h3>🌐 {{ t('language_settings') }}</h3>
+        <div class="language-selection-box">
+            <label for="profileLanguage">{{ t('select_language') }}:</label>
+            <select id="profileLanguage" onchange="updateProfileLanguage(this.value)" class="lang-select">
+                <option value="en" {% if user.language=='en' %}selected{% endif %}>🇬🇧 English</option>
+                <option value="hi" {% if user.language=='hi' %}selected{% endif %}>🇮🇳 हिन्दी</option>
+                <option value="ta" {% if user.language=='ta' %}selected{% endif %}>🇮🇳 தமிழ்</option>
+                <option value="bn" {% if user.language=='bn' %}selected{% endif %}>🇮🇳 বাংলা</option>
+                <option value="te" {% if user.language=='te' %}selected{% endif %}>🇮🇳 తెలుగు</option>
+                <option value="mr" {% if user.language=='mr' %}selected{% endif %}>🇮🇳 मराठी</option>
+                <option value="gu" {% if user.language=='gu' %}selected{% endif %}>🇮🇳 ગુજરાતી</option>
+            </select>
+            <p class="lang-note">{{ t('language_change_note') }}</p>
+        </div>
+    </div>
+</div>
+
+<script>
+    function updateProfileLanguage(lang) {
+        window.location.href = "{{ url_for('set_language', lang='') }}" + lang;
+    }
+</script>
+
+<script>
+    function downloadCertificate() {
+        // Create a simple certificate
+        const userName = "{{ user.name }}";
+        const points = "{{ leaderboard.points if leaderboard else '0' }}";
+        const date = new Date().toLocaleDateString();
+
+        const certificateContent = `
+        🏆 CERTIFICATE OF RECOGNITION 🏆
+        
+        This certificate is proudly presented to
+        
+        ${userName}
+        
+        In recognition of outstanding contribution to community safety
+        and emergency response through the AlertAI platform.
+        
+        Points Earned: ${points}
+        Date: ${date}
+        
+        "For courage, compassion, and community service"
+        
+        AlertAI Emergency Response System
+    `;
+
+        // Create download link
+        const blob = new Blob([certificateContent], { type: 'text/plain' });
+        const url = window.URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `AlertAI_Certificate_${userName.replace(/\s+/g, '_')}.txt`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        window.URL.revokeObjectURL(url);
+    }
+</script>
+
+<style>
+    .profile-container {
+        max-width: 900px;
+        margin: 40px auto;
+        padding: 0 20px;
+    }
+
+    .profile-header {
+        display: flex;
+        align-items: center;
+        gap: 40px;
+        padding: 40px;
+        background: linear-gradient(135deg, #1a1a1a, #333);
+        color: white;
+        border-radius: 12px;
+        margin-bottom: 40px;
+    }
+
+    .profile-avatar {
+        font-size: 80px;
+        background: rgba(255, 255, 255, 0.1);
+        width: 140px;
+        height: 140px;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .profile-info h2 {
+        font-size: 32px;
+        margin-bottom: 10px;
+    }
+
+    .profile-role {
+        font-size: 18px;
+        opacity: 0.9;
+        margin-bottom: 8px;
+        color: #ffd700;
+    }
+
+    .profile-member {
+        font-size: 14px;
+        opacity: 0.7;
+    }
+
+    .stats-cards {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 20px;
+        margin-bottom: 40px;
+    }
+
+    .stat-card {
+        background: white;
+        border: 1px solid #eee;
+        border-radius: 12px;
+        padding: 25px;
+        text-align: center;
+        box-shadow: 0 4px 6px rgba(0, 0, 0, 0.05);
+    }
+
+    .stat-value {
+        font-size: 36px;
+        font-weight: 800;
+        color: #d32f2f;
+        margin-bottom: 8px;
+    }
+
+    .stat-label {
+        color: #666;
+        font-size: 14px;
+        font-weight: 500;
+    }
+
+    .badges-section {
+        background: white;
+        border: 1px solid #eee;
+        border-radius: 12px;
+        padding: 30px;
+        margin-bottom: 40px;
+        box-shadow: 0 4px 6px rgba(0, 0, 0, 0.05);
+    }
+
+    .badges-section h3 {
+        margin-bottom: 25px;
+        font-size: 20px;
+    }
+
+    .badges-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+        gap: 20px;
+    }
+
+    .badge-card {
+        text-align: center;
+        padding: 20px;
+        background: #fdfdfd;
+        border: 1px solid #f0f0f0;
+        border-radius: 12px;
+        transition: all 0.3s ease;
+    }
+
+    .badge-card:hover {
+        transform: translateY(-5px);
+        box-shadow: 0 8px 15px rgba(0, 0, 0, 0.08);
+    }
+
+    .badge-icon {
+        font-size: 40px;
+        margin-bottom: 12px;
+    }
+
+    .badge-name {
+        font-size: 14px;
+        font-weight: 700;
+        margin-bottom: 5px;
+    }
+
+    .badge-desc {
+        font-size: 11px;
+        color: #888;
+    }
+
+    .no-badges {
+        color: #999;
+        font-style: italic;
+        text-align: center;
+        padding: 30px;
+    }
+
+    .certificate-section {
+        background: #fff8e1;
+        border: 2px dashed #ff8f00;
+        border-radius: 12px;
+        padding: 30px;
+        text-align: center;
+        margin-bottom: 40px;
+    }
+
+    .certificate-section h3 {
+        color: #e65100;
+        margin-bottom: 12px;
+    }
+
+    .certificate-section p {
+        color: #5d4037;
+        margin-bottom: 20px;
+    }
+
+    .activity-section {
+        background: white;
+        border: 1px solid #eee;
+        border-radius: 12px;
+        padding: 30px;
+        margin-bottom: 40px;
+        box-shadow: 0 4px 6px rgba(0, 0, 0, 0.05);
+    }
+
+    .activity-section h3 {
+        margin-bottom: 25px;
+    }
+
+    .activity-list {
+        display: flex;
+        flex-direction: column;
+        gap: 15px;
+    }
+
+    .activity-item {
+        display: flex;
+        align-items: center;
+        gap: 20px;
+        padding: 15px;
+        background: #f9f9f9;
+        border-radius: 8px;
+    }
+
+    .activity-icon {
+        font-size: 24px;
+        min-width: 40px;
+        height: 40px;
+        background: white;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 50%;
+    }
+
+    .activity-meta p {
+        font-size: 15px;
+        margin-bottom: 5px;
+        font-weight: 500;
+    }
+
+    .activity-meta small {
+        font-size: 12px;
+        color: #999;
+    }
+
+    .contact-section {
+        background: white;
+        border: 1px solid #eee;
+        border-radius: 12px;
+        padding: 30px;
+        box-shadow: 0 4px 6px rgba(0, 0, 0, 0.05);
+        margin-bottom: 40px;
+    }
+
+    .profile-section-card {
+        background: white;
+        border: 1px solid #eee;
+        border-radius: 12px;
+        padding: 30px;
+        box-shadow: 0 4px 6px rgba(0, 0, 0, 0.05);
+        margin-bottom: 40px;
+    }
+
+    .language-selection-box {
+        margin-top: 15px;
+    }
+
+    .lang-select {
+        width: 100%;
+        padding: 12px;
+        border: 1px solid #ddd;
+        border-radius: 8px;
+        margin: 10px 0;
+        font-size: 16px;
+    }
+
+    .lang-note {
+        font-size: 13px;
+        color: #666;
+    }
+
+    .contact-section h3 {
+        margin-bottom: 20px;
+    }
+
+    .contact-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+        gap: 20px;
+    }
+
+    .contact-item {
+        font-size: 15px;
+    }
+
+    .contact-item strong {
+        display: block;
+        font-size: 13px;
+        color: #888;
+        margin-bottom: 5px;
+    }
+
+    @media (max-width: 768px) {
+        .profile-header {
+            flex-direction: column;
+            text-align: center;
+            padding: 30px;
+        }
+
+        .stats-cards {
+            grid-template-columns: 1fr;
+        }
+    }
+</style>
+{% endblock %}

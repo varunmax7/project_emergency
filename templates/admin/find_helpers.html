@@ -1,0 +1,192 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="admin-section">
+    <div class="section-header">
+        <h2>Find Nearby Helpers for Incident #{{ incident.id }}</h2>
+        <a href="{{ url_for('admin_view_incident', incident_id=incident.id) }}" class="back-link">← Back to Incident</a>
+    </div>
+
+    <!-- Incident Location Info -->
+    <div class="location-info">
+        <h3>Incident Location</h3>
+        <p><strong>Coordinates:</strong> {{ incident.latitude|round(4) }}, {{ incident.longitude|round(4) }}</p>
+        {% if incident.location_address %}
+        <p><strong>Address:</strong> {{ incident.location_address }}</p>
+        {% endif %}
+        <p><strong>Search radius:</strong> 5 km</p>
+    </div>
+
+    <!-- Helpers List -->
+    {% if helpers %}
+    <form method="POST" action="{{ url_for('assign_helpers', incident_id=incident.id) }}" class="helpers-form">
+        <div class="form-section">
+            <h3>Available Verified Citizens Nearby</h3>
+            <p class="note">Select citizens to notify about this emergency</p>
+
+            <div class="helpers-list">
+                {% for helper in helpers %}
+                <div class="helper-card">
+                    <label class="checkbox-label">
+                        <input type="checkbox" name="helpers" value="{{ helper.id }}" {% if helper.id in assigned_ids
+                            %}checked disabled{% endif %}>
+                        <div class="helper-info">
+                            <div class="helper-header">
+                                <span class="helper-name">{{ helper.name }}</span>
+                                <span class="helper-distance">📍 {{ helper.distance }} km away</span>
+                            </div>
+                            <div class="helper-details">
+                                <span class="helper-phone">📞 {{ helper.phone }}</span>
+                                <span class="helper-last-seen">
+                                    🕒 Last seen: {% if helper.last_seen %}
+                                    {{ helper.last_seen.strftime('%H:%M') }}
+                                    {% else %}
+                                    Just now
+                                    {% endif %}
+                                </span>
+                            </div>
+                            {% if helper.id in assigned_ids %}
+                            <span class="already-assigned">✓ Already Notified</span>
+                            {% endif %}
+                        </div>
+                    </label>
+                </div>
+                {% endfor %}
+            </div>
+
+            <div class="form-actions">
+                <button type="submit" class="btn btn-primary">Notify Selected Helpers</button>
+                <a href="{{ url_for('admin_view_incident', incident_id=incident.id) }}" class="btn">Cancel</a>
+            </div>
+        </div>
+    </form>
+    {% else %}
+    <div class="empty-state">
+        <p>😕 No verified citizens found within 5km</p>
+        <p>Try expanding your search or wait for responders to become available.</p>
+        <div class="action-buttons">
+            <a href="{{ url_for('admin_view_incident', incident_id=incident.id) }}" class="btn">Back to Incident</a>
+            <a href="{{ url_for('manage_responders') }}" class="btn btn-primary">Check Responders</a>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Already Notified Helpers -->
+    {% if assigned_ids %}
+    <div class="assigned-section">
+        <h3>Already Notified</h3>
+        <div class="assigned-list">
+            {% for helper in helpers if helper.id in assigned_ids %}
+            <div class="assigned-item">
+                <span class="helper-name">{{ helper.name }}</span>
+                <span class="helper-distance">{{ helper.distance }} km</span>
+                <span class="status-badge status-pending">Awaiting Response</span>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+</div>
+
+<style>
+    .location-info {
+        background: #e3f2fd;
+        border: 1px solid #b8daff;
+        padding: 15px;
+        border-radius: 4px;
+        margin-bottom: 25px;
+    }
+
+    .location-info h3 {
+        font-size: 16px;
+        margin-bottom: 10px;
+        color: #004085;
+    }
+
+    .location-info p {
+        font-size: 14px;
+        color: #004085;
+        margin-bottom: 5px;
+    }
+
+    .note {
+        color: #666;
+        font-size: 13px;
+        margin-bottom: 15px;
+    }
+
+    .helpers-list {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        margin: 20px 0;
+    }
+
+    .helper-card {
+        border: 1px solid #ddd;
+        border-radius: 4px;
+        padding: 12px;
+        transition: all 0.2s;
+    }
+
+    .helper-card:hover {
+        background: #f9f9f9;
+        border-color: #28a745;
+    }
+
+    .checkbox-label {
+        display: flex;
+        align-items: center;
+        gap: 15px;
+        cursor: pointer;
+    }
+
+    .checkbox-label input[type="checkbox"] {
+        width: 18px;
+        height: 18px;
+    }
+
+    .helper-info {
+        flex: 1;
+    }
+
+    .helper-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 5px;
+    }
+
+    .helper-name {
+        font-weight: bold;
+        color: #333;
+    }
+
+    .helper-distance {
+        font-size: 12px;
+        color: #28a745;
+        font-weight: bold;
+    }
+
+    .helper-details {
+        display: flex;
+        gap: 20px;
+        font-size: 12px;
+        color: #666;
+    }
+
+    .already-assigned {
+        display: inline-block;
+        margin-top: 5px;
+        font-size: 11px;
+        color: #17a2b8;
+        font-weight: bold;
+    }
+
+    .form-actions {
+        display: flex;
+        gap: 10px;
+        margin-top: 20px;
+    }
+</style>
+{% endblock %}

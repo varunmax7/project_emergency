@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="form-container">
+    <h2>{{ t('register') }}</h2>
+    <p class="form-subtitle">{{ t('register_subtitle') }}</p>
+
+    <form method="POST" action="{{ url_for('register') }}">
+        <div class="form-group">
+            <label for="name">{{ t('full_name') }} *</label>
+            <input type="text" id="name" name="name" required placeholder="{{ t('full_name') }}">
+        </div>
+
+        <div class="form-group">
+            <label for="phone">{{ t('phone_number') }} *</label>
+            <input type="tel" id="phone" name="phone" required placeholder="{{ t('phone_number') }}">
+        </div>
+
+        <div class="form-group">
+            <label for="email">{{ t('email_address') }} *</label>
+            <input type="email" id="email" name="email" required placeholder="{{ t('email_address') }}">
+        </div>
+
+        <div class="form-group">
+            <label for="government_id">{{ t('government_id') }} *</label>
+            <input type="text" id="government_id" name="government_id" required placeholder="{{ t('government_id') }}">
+        </div>
+
+        <div class="form-group">
+            <label for="password">{{ t('password') }} *</label>
+            <input type="password" id="password" name="password" required placeholder="{{ t('password') }}"
+                minlength="6">
+        </div>
+
+        <div class="form-group">
+            <button type="submit" class="btn btn-primary">{{ t('register') }}</button>
+        </div>
+
+        <div class="form-footer">
+            <p>{{ t('already_account') }} <a href="{{ url_for('login') }}">{{ t('login_here') }}</a></p>
+        </div>
+    </form>
+
+    <div class="verification-note">
+        <p><strong>Note:</strong> Your registration will be verified by admin before you can report emergencies.</p>
+    </div>
+</div>
+{% endblock %}

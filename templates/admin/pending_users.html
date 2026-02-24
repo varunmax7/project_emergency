@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="admin-section">
+    <div class="section-header">
+        <h2>Pending User Verifications</h2>
+        <a href="{{ url_for('admin_dashboard') }}" class="back-link">← Back to Dashboard</a>
+    </div>
+
+    {% if users %}
+    <div class="table-responsive">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Name</th>
+                    <th>Email</th>
+                    <th>Phone</th>
+                    <th>Government ID</th>
+                    <th>Registered On</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for user in users %}
+                <tr>
+                    <td>{{ user.id }}</td>
+                    <td>{{ user.name }}</td>
+                    <td>{{ user.email }}</td>
+                    <td>{{ user.phone }}</td>
+                    <td>{{ user.government_id }}</td>
+                    <td>{{ user.created_at.strftime('%Y-%m-%d %H:%M') }}</td>
+                    <td class="actions">
+                        <a href="{{ url_for('approve_user', user_id=user.id) }}" class="btn-approve"
+                            onclick="return confirm('Verify {{ user.name }}?')">
+                            ✅ Approve
+                        </a>
+                        <a href="{{ url_for('reject_user', user_id=user.id) }}" class="btn-reject"
+                            onclick="return confirm('Reject {{ user.name }}? This will delete their registration.')">
+                            ❌ Reject
+                        </a>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="empty-state">
+        <p>🎉 No pending verifications!</p>
+        <p>All users have been verified.</p>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="form-container">
+    <h2>{{ t('login') }}</h2>
+    <p class="form-subtitle">{{ t('login_subtitle') }}</p>
+
+    <form method="POST" action="{{ url_for('login') }}">
+        <div class="form-group">
+            <label for="email">{{ t('email_address') }} *</label>
+            <input type="email" id="email" name="email" required placeholder="{{ t('email_placeholder') }}">
+        </div>
+
+        <div class="form-group">
+            <label for="password">{{ t('password') }} *</label>
+            <input type="password" id="password" name="password" required placeholder="{{ t('password_placeholder') }}">
+        </div>
+
+        <div class="form-group">
+            <button type="submit" class="btn btn-primary">{{ t('login') }}</button>
+        </div>
+
+        <div class="form-footer">
+            <p>{{ t('no_account') }} <a href="{{ url_for('register') }}">{{ t('register_here') }}</a></p>
+        </div>
+    </form>
+</div>
+{% endblock %}

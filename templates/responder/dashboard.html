@@ -1,0 +1,668 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="responder-dashboard fade-in">
+    <!-- Header Section -->
+    <div class="dashboard-header card-flat animate-slide-down">
+        <div class="welcome-text">
+            <h1>Welcome, {{ user.name }}</h1>
+            <p class="role-badge">
+                <span class="pulse-operator"></span>
+                {% if user.responder_type == 'ambulance' %}🚑 Ambulance First-Responder
+                {% elif user.responder_type == 'police' %}👮 Law Enforcement
+                {% elif user.responder_type == 'fire' %}🚒 Fire Services
+                {% else %}🚨 Emergency Responder
+                {% endif %}
+            </p>
+        </div>
+        <div class="availability-toggle">
+            <span class="toggle-label">System Status</span>
+            <div class="custom-toggle">
+                <button class="toggle-btn {% if user.availability == 'available' %}active{% endif %}"
+                    onclick="updateAvailability('available')">Available</button>
+                <button class="toggle-btn {% if user.availability == 'busy' %}active{% endif %}"
+                    onclick="updateAvailability('busy')">Busy</button>
+                <button class="toggle-btn {% if user.availability == 'offline' %}active{% endif %}"
+                    onclick="updateAvailability('offline')">Offline</button>
+            </div>
+            <p class="status-indicator">You are currently <strong class="status-{{ user.availability }}">{{
+                    user.availability|upper }}</strong></p>
+        </div>
+    </div>
+
+    <!-- Stats Overview -->
+    <div class="stats-overview">
+        <div class="stat-item glass-card animate-scale-up" style="animation-delay: 0.1s">
+            <div class="stat-icon">📥</div>
+            <div class="stat-content">
+                <span class="stat-val">{{ assigned_incidents|length }}</span>
+                <span class="stat-lab">My Assignments</span>
+            </div>
+        </div>
+        <div class="stat-item glass-card animate-scale-up" style="animation-delay: 0.2s">
+            <div class="stat-icon">🔔</div>
+            <div class="stat-content">
+                <span class="stat-val">{{ available_incidents|length }}</span>
+                <span class="stat-lab">Pending Nearby</span>
+            </div>
+        </div>
+        <div class="stat-item glass-card animate-scale-up" style="animation-delay: 0.3s">
+            <div class="stat-icon">✅</div>
+            <div class="stat-content">
+                <span class="stat-val" id="resolved-count">0</span>
+                <span class="stat-lab">Resolved (MTD)</span>
+            </div>
+        </div>
+    </div>
+
+    <div class="main-content-grid">
+        <!-- Assigned Incidents Section -->
+        <section class="assignment-section section-card">
+            <div class="section-header">
+                <h2>Active Missions</h2>
+                <span class="count-badge">{{ assigned_incidents|length }}</span>
+            </div>
+
+            {% if assigned_incidents %}
+            <div class="mission-list">
+                {% for assignment in assigned_incidents %}
+                <div class="mission-card mission-{{ assignment.incident.severity }}">
+                    <div class="mission-top">
+                        <div class="mission-type">
+                            {% if assignment.incident.incident_type == 'Fire' %}🔥
+                            {% elif assignment.incident.incident_type == 'Medical' %}🚑
+                            {% elif assignment.incident.incident_type == 'Crime' %}👮
+                            {% elif assignment.incident.incident_type == 'Accident' %}🚗
+                            {% else %}🚨
+                            {% endif %}
+                            {{ assignment.incident.incident_type }}
+                        </div>
+                        <div class="mission-severity severity-{{ assignment.incident.severity }}">
+                            {{ assignment.incident.severity|upper }}
+                        </div>
+                    </div>
+
+                    <div class="mission-body">
+                        <p class="mission-desc">{{ assignment.incident.description[:150] }}</p>
+                        <div class="mission-meta">
+                            <div class="meta-row">
+                                <span class="meta-icon">📍</span>
+                                <span class="meta-text">{{ assignment.incident.location_address }}</span>
+                            </div>
+                            <div class="meta-row">
+                                <span class="meta-icon">🕒</span>
+                                <span class="meta-text">Reported: {{ assignment.incident.created_at.strftime('%H:%M')
+                                    }}</span>
+                            </div>
+                        </div>
+
+                        <div class="mission-actions">
+                            <div class="status-stepper">
+                                <p class="step-label">Operational Status: <strong>{{ assignment.status|upper }}</strong>
+                                </p>
+                                <div class="stepper-buttons">
+                                    {% if assignment.status == 'assigned' %}
+                                    <button class="action-btn accept"
+                                        onclick="updateMissionStatus({{ assignment.id }}, 'accepted')">
+                                        <span class="icon">✅</span> Accept
+                                    </button>
+                                    {% endif %}
+
+                                    {% if assignment.status in ['assigned', 'accepted'] %}
+                                    <button class="action-btn enroute"
+                                        onclick="updateMissionStatus({{ assignment.id }}, 'enroute')">
+                                        <span class="icon">🚗</span> En Route
+                                    </button>
+                                    {% endif %}
+
+                                    {% if assignment.status in ['assigned', 'accepted', 'enroute'] %}
+                                    <button class="action-btn onscene"
+                                        onclick="updateMissionStatus({{ assignment.id }}, 'onscene')">
+                                        <span class="icon">📍</span> On Scene
+                                    </button>
+                                    {% endif %}
+
+                                    <button class="action-btn complete"
+                                        onclick="updateMissionStatus({{ assignment.id }}, 'completed')">
+                                        <span class="icon">🏁</span> Complete
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="mission-footer">
+                        <a href="{{ url_for('responder_view_incident', incident_id=assignment.incident.id) }}"
+                            class="btn-detail">View Details & Navigation →</a>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+            {% else %}
+            <div class="empty-mission">
+                <div class="empty-icon">🏖️</div>
+                <p>No active missions at the moment.</p>
+                <span>You'll be notified immediately when a new assignment arrives.</span>
+            </div>
+            {% endif %}
+        </section>
+
+        <!-- Nearby Incidents Sidebar -->
+        <aside class="sidebar-section section-card">
+            <div class="section-header">
+                <h2>Pending Incidents</h2>
+            </div>
+
+            <div class="pending-list">
+                {% for incident in available_incidents %}
+                <div class="pending-card">
+                    <div class="pending-top">
+                        <span class="p-type">{{ incident.incident_type }}</span>
+                        <span class="p-sev sev-{{ incident.severity }}">{{ incident.severity[:1]|upper }}</span>
+                    </div>
+                    <p class="p-loc">{{ incident.location_address[:60] }}...</p>
+                    <a href="{{ url_for('responder_view_incident', incident_id=incident.id) }}"
+                        class="p-link">Details</a>
+                </div>
+                {% else %}
+                <p class="no-pending">No pending incidents nearby.</p>
+                {% endfor %}
+            </div>
+        </aside>
+    </div>
+</div>
+
+<script>
+    function updateAvailability(status) {
+        fetch('/responder/availability', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ availability: status })
+        })
+            .then(res => res.json())
+            .then(data => {
+                if (data.success) location.reload();
+            })
+            .catch(err => alert('Failed to update availability'));
+    }
+
+    function updateMissionStatus(assignmentId, status) {
+        // Direct feedback
+        const btn = event.currentTarget;
+        const originalText = btn.innerHTML;
+        btn.innerHTML = '<span class="loading-spinner"></span> Updating...';
+        btn.disabled = true;
+
+        fetch(`/responder/assignment/${assignmentId}/update`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ status: status })
+        })
+            .then(res => res.json())
+            .then(data => {
+                if (data.success) {
+                    location.reload();
+                } else {
+                    alert('Error: ' + (data.error || 'Request failed'));
+                    btn.innerHTML = originalText;
+                    btn.disabled = false;
+                }
+            })
+            .catch(err => {
+                console.error('API Error:', err);
+                alert('Connection failed. Please check your network.');
+                btn.innerHTML = originalText;
+                btn.disabled = false;
+            });
+    }
+
+    // Geolocation and Background Updates
+    if (navigator.geolocation) {
+        setInterval(() => {
+            navigator.geolocation.getCurrentPosition(position => {
+                fetch('/responder/location', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        latitude: position.coords.latitude,
+                        longitude: position.coords.longitude
+                    })
+                });
+            }, null, { enableHighAccuracy: true });
+        }, 60000);
+    }
+</script>
+
+<style>
+    :root {
+        --primary: #2563eb;
+        --success: #10b981;
+        --danger: #ef4444;
+        --warning: #f59e0b;
+        --dark: #1e293b;
+        --light: #f8fafc;
+        --glass: rgba(255, 255, 255, 0.8);
+    }
+
+    .responder-dashboard {
+        max-width: 1200px;
+        margin: 20px auto;
+        padding: 0 15px;
+        font-family: 'Inter', sans-serif;
+    }
+
+    .card-flat {
+        background: white;
+        padding: 30px;
+        border-radius: 20px;
+        box-shadow: 0 10px 25px rgba(0, 0, 0, 0.05);
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 30px;
+    }
+
+    .welcome-text h1 {
+        margin: 0;
+        font-size: 28px;
+        color: var(--dark);
+    }
+
+    .role-badge {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        color: #64748b;
+        font-weight: 500;
+        margin-top: 5px;
+    }
+
+    .pulse-operator {
+        width: 8px;
+        height: 8px;
+        background: var(--success);
+        border-radius: 50%;
+        display: inline-block;
+        animation: pulse 2s infinite;
+    }
+
+    @keyframes pulse {
+        0% {
+            transform: scale(0.95);
+            box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7);
+        }
+
+        70% {
+            transform: scale(1);
+            box-shadow: 0 0 0 6px rgba(16, 185, 129, 0);
+        }
+
+        100% {
+            transform: scale(0.95);
+            box-shadow: 0 0 0 0 rgba(16, 185, 129, 0);
+        }
+    }
+
+    .custom-toggle {
+        display: flex;
+        background: #f1f5f9;
+        padding: 4px;
+        border-radius: 12px;
+        margin: 10px 0;
+    }
+
+    .toggle-btn {
+        padding: 8px 16px;
+        border: none;
+        background: transparent;
+        border-radius: 8px;
+        cursor: pointer;
+        font-weight: 600;
+        color: #64748b;
+        transition: all 0.3s;
+    }
+
+    .toggle-btn.active {
+        background: white;
+        color: var(--primary);
+        box-shadow: 0 4px 6px rgba(0, 0, 0, 0.05);
+    }
+
+    .status-indicator {
+        font-size: 13px;
+        color: #94a3b8;
+    }
+
+    .status-available {
+        color: var(--success);
+    }
+
+    .status-busy {
+        color: var(--warning);
+    }
+
+    .status-offline {
+        color: #64748b;
+    }
+
+    .stats-overview {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 20px;
+        margin-bottom: 30px;
+    }
+
+    .glass-card {
+        background: var(--glass);
+        backdrop-filter: blur(10px);
+        padding: 20px;
+        border-radius: 16px;
+        border: 1px solid rgba(255, 255, 255, 0.3);
+        display: flex;
+        align-items: center;
+        gap: 15px;
+    }
+
+    .stat-icon {
+        font-size: 32px;
+    }
+
+    .stat-val {
+        display: block;
+        font-size: 24px;
+        font-weight: 700;
+        color: var(--dark);
+    }
+
+    .stat-lab {
+        font-size: 13px;
+        color: #64748b;
+        font-weight: 500;
+    }
+
+    .main-content-grid {
+        display: grid;
+        grid-template-columns: 2fr 1fr;
+        gap: 30px;
+    }
+
+    .section-card {
+        background: white;
+        border-radius: 20px;
+        padding: 25px;
+        box-shadow: 0 4px 6px rgba(0, 0, 0, 0.02);
+    }
+
+    .section-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 20px;
+    }
+
+    .section-header h2 {
+        font-size: 20px;
+        margin: 0;
+        color: var(--dark);
+    }
+
+    .count-badge {
+        background: #eef2ff;
+        color: var(--primary);
+        padding: 4px 12px;
+        border-radius: 99px;
+        font-weight: 700;
+    }
+
+    .mission-card {
+        border: 1px solid #f1f5f9;
+        border-radius: 16px;
+        margin-bottom: 20px;
+        transition: transform 0.3s;
+    }
+
+    .mission-card:hover {
+        transform: translateY(-5px);
+    }
+
+    .mission-top {
+        padding: 15px 20px;
+        display: flex;
+        justify-content: space-between;
+        background: #f8fafc;
+        border-radius: 16px 16px 0 0;
+    }
+
+    .mission-type {
+        font-weight: 700;
+        color: var(--dark);
+    }
+
+    .mission-severity {
+        font-size: 12px;
+        font-weight: 800;
+        padding: 2px 8px;
+        border-radius: 4px;
+    }
+
+    .severity-critical {
+        background: #fee2e2;
+        color: #991b1b;
+    }
+
+    .severity-high {
+        background: #ffedd5;
+        color: #9a3412;
+    }
+
+    .mission-body {
+        padding: 20px;
+    }
+
+    .mission-desc {
+        color: #475569;
+        line-height: 1.5;
+        margin-bottom: 15px;
+        font-size: 15px;
+    }
+
+    .meta-row {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin-bottom: 8px;
+        color: #64748b;
+        font-size: 14px;
+    }
+
+    .mission-actions {
+        margin-top: 20px;
+        background: #f1f5f9;
+        padding: 15px;
+        border-radius: 12px;
+    }
+
+    .step-label {
+        font-size: 12px;
+        color: #64748b;
+        margin-bottom: 10px;
+    }
+
+    .stepper-buttons {
+        display: flex;
+        gap: 10px;
+        flex-wrap: wrap;
+    }
+
+    .action-btn {
+        flex: 1;
+        min-width: 120px;
+        padding: 10px;
+        border: 1px solid #cbd5e1;
+        background: white;
+        border-radius: 8px;
+        cursor: pointer;
+        font-weight: 600;
+        font-size: 13px;
+        transition: all 0.2s;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 5px;
+    }
+
+    .action-btn:hover:not(:disabled) {
+        background: #f8fafc;
+        transform: translateY(-2px);
+    }
+
+    .action-btn:disabled {
+        opacity: 0.6;
+        cursor: not-allowed;
+    }
+
+    .action-btn.accept:hover {
+        border-color: var(--success);
+        color: var(--success);
+    }
+
+    .action-btn.enroute:hover {
+        border-color: var(--primary);
+        color: var(--primary);
+    }
+
+    .action-btn.onscene:hover {
+        border-color: var(--warning);
+        color: var(--warning);
+    }
+
+    .action-btn.complete:hover {
+        background: var(--success);
+        color: white;
+        border-color: var(--success);
+    }
+
+    .mission-footer {
+        padding: 15px 20px;
+        border-top: 1px solid #f1f5f9;
+        text-align: right;
+    }
+
+    .btn-detail {
+        text-decoration: none;
+        color: var(--primary);
+        font-weight: 700;
+        font-size: 14px;
+    }
+
+    .pending-card {
+        padding: 15px;
+        border-bottom: 1px solid #f1f5f9;
+    }
+
+    .pending-top {
+        display: flex;
+        justify-content: space-between;
+        margin-bottom: 5px;
+    }
+
+    .p-type {
+        font-weight: 600;
+        font-size: 14px;
+    }
+
+    .p-sev {
+        font-size: 10px;
+        padding: 1px 4px;
+        border-radius: 3px;
+        font-weight: 800;
+    }
+
+    .p-loc {
+        font-size: 12px;
+        color: #64748b;
+        margin-bottom: 8px;
+    }
+
+    .p-link {
+        font-size: 12px;
+        color: var(--primary);
+        font-weight: 600;
+    }
+
+    /* Empty states */
+    .empty-mission {
+        text-align: center;
+        padding: 40px;
+        color: #94a3b8;
+    }
+
+    .empty-icon {
+        font-size: 48px;
+        margin-bottom: 15px;
+    }
+
+    /* Animations */
+    .fade-in {
+        animation: fadeIn 0.5s ease-out;
+    }
+
+    @keyframes fadeIn {
+        from {
+            opacity: 0;
+        }
+
+        to {
+            opacity: 1;
+        }
+    }
+
+    .animate-slide-down {
+        animation: slideDown 0.5s ease-out;
+    }
+
+    @keyframes slideDown {
+        from {
+            transform: translateY(-20px);
+            opacity: 0;
+        }
+
+        to {
+            transform: translateY(0);
+            opacity: 1;
+        }
+    }
+
+    .animate-scale-up {
+        animation: scaleUp 0.4s ease-out backwards;
+    }
+
+    @keyframes scaleUp {
+        from {
+            transform: scale(0.9);
+            opacity: 0;
+        }
+
+        to {
+            transform: scale(1);
+            opacity: 1;
+        }
+    }
+
+    .loading-spinner {
+        width: 12px;
+        height: 12px;
+        border: 2px solid rgba(0, 0, 0, 0.1);
+        border-top-color: currentColor;
+        border-radius: 50%;
+        animation: spin 0.6s linear infinite;
+        display: inline-block;
+    }
+
+    @keyframes spin {
+        to {
+            transform: rotate(360deg);
+        }
+    }
+</style>
+{% endblock %}

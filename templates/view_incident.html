@@ -1,0 +1,132 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="incident-details">
+    <div class="incident-header">
+        <h2>{{ t('emergency_report') }} #{{ incident.id }}</h2>
+        <span class="status-badge status-{{ incident.status }}">
+            {{ t(incident.status)|upper }}
+        </span>
+    </div>
+
+    <div class="incident-card">
+        <div class="incident-info">
+            <div class="info-row">
+                <span class="info-label">{{ t('type') }}:</span>
+                <span class="info-value">{{ t(incident.incident_type|lower) if t(incident.incident_type|lower) !=
+                    incident.incident_type|lower else incident.incident_type }}</span>
+            </div>
+
+            <div class="info-row">
+                <span class="info-label">{{ t('reported_on') }}:</span>
+                <span class="info-value">{{ incident.created_at.strftime('%Y-%m-%d %H:%M') }}</span>
+            </div>
+
+            <div class="info-row">
+                <span class="info-label">{{ t('last_updated') }}:</span>
+                <span class="info-value">{{ incident.updated_at.strftime('%Y-%m-%d %H:%M') }}</span>
+            </div>
+
+            <div class="info-row">
+                <span class="info-label">{{ t('description') }}:</span>
+                <span class="info-value description">{{ incident.description }}</span>
+            </div>
+
+            {% if incident.location_address %}
+            <div class="info-row">
+                <span class="info-label">{{ t('location') }}:</span>
+                <span class="info-value">{{ incident.location_address }}</span>
+            </div>
+            {% endif %}
+
+            {% if incident.latitude and incident.longitude %}
+            <div class="info-row">
+                <span class="info-label">{{ t('coordinates') }}:</span>
+                <span class="info-value">{{ incident.latitude|round(4) }}, {{ incident.longitude|round(4) }}</span>
+            </div>
+            {% endif %}
+
+            {% if incident.status in ['dispatched', 'approved'] %}
+            <div class="tracking-action">
+                <a href="{{ url_for('track_incident', incident_id=incident.id) }}" class="btn btn-primary btn-large">
+                    🗺️ {{ t('track_responder') }}
+                </a>
+                <p class="tracking-note">{{ t('see_responder_live') }}</p>
+            </div>
+            {% endif %}
+        </div>
+
+        <div class="incident-timeline">
+            <h3>{{ t('status_timeline') }}</h3>
+            <div class="timeline">
+                <div class="timeline-item completed">
+                    <span class="timeline-dot"></span>
+                    <div class="timeline-content">
+                        <h4>{{ t('reported') }}</h4>
+                        <p>{{ incident.created_at.strftime('%Y-%m-%d %H:%M') }}</p>
+                    </div>
+                </div>
+
+                <div class="timeline-item {% if incident.status != 'reported' %}completed{% endif %}">
+                    <span class="timeline-dot"></span>
+                    <div class="timeline-content">
+                        <h4>{{ t('approved') }}</h4>
+                        <p>{% if incident.status != 'reported' %}{{ t('approved') }}{% else %}{{ t('pending_approval')
+                            }}{% endif %}</p>
+                    </div>
+                </div>
+
+                <div class="timeline-item {% if incident.status in ['dispatched', 'resolved'] %}completed{% endif %}">
+                    <span class="timeline-dot"></span>
+                    <div class="timeline-content">
+                        <h4>{{ t('dispatched') }}</h4>
+                        <p>{% if incident.status in ['dispatched', 'resolved'] %}{{ t('responder_dispatched') }}{% else
+                            %}{{ t('waiting_for_dispatch') }}{% endif %}</p>
+                    </div>
+                </div>
+
+                <div class="timeline-item {% if incident.status == 'resolved' %}completed{% endif %}">
+                    <span class="timeline-dot"></span>
+                    <div class="timeline-content">
+                        <h4>{{ t('resolved') }}</h4>
+                        <p>{% if incident.status == 'resolved' %}{{ t('case_closed') }}{% else %}{{ t('in_progress')
+                            }}{% endif %}</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="incident-actions">
+            <a href="{{ url_for('my_incidents') }}" class="btn">← {{ t('back_to_reports') }}</a>
+            {% if session.user_role == 'admin' %}
+            <a href="#" class="btn btn-primary">{{ t('update_status') }}</a>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<style>
+    .tracking-action {
+        text-align: center;
+        margin: 20px 0;
+        padding: 20px;
+        background: #e3f2fd;
+        border-radius: 8px;
+        border: 1px dashed #2196f3;
+    }
+
+    .btn-large {
+        padding: 12px 25px;
+        font-size: 16px;
+        font-weight: bold;
+        display: inline-block;
+        margin-bottom: 10px;
+    }
+
+    .tracking-note {
+        margin: 0;
+        color: #666;
+        font-size: 13px;
+    }
+</style>
+{% endblock %}

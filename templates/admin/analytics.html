@@ -1,0 +1,702 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="analytics-container">
+    <div class="analytics-header">
+        <h2>📊 Incident Analytics & Reports</h2>
+        <div class="header-actions">
+            <div class="date-filter">
+                <label for="daysFilter">Show last:</label>
+                <select id="daysFilter" onchange="changeDays(this.value)">
+                    <option value="7" {% if days==7 %}selected{% endif %}>7 days</option>
+                    <option value="30" {% if days==30 %}selected{% endif %}>30 days</option>
+                    <option value="90" {% if days==90 %}selected{% endif %}>90 days</option>
+                    <option value="365" {% if days==365 %}selected{% endif %}>1 year</option>
+                </select>
+            </div>
+            <div class="export-buttons">
+                <button class="btn btn-secondary" onclick="exportData('incidents')">
+                    📥 Export Incidents
+                </button>
+                <button class="btn btn-secondary" onclick="exportData('responders')">
+                    📥 Export Responders
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Summary Cards -->
+    <div class="summary-cards">
+        <div class="summary-card total">
+            <div class="card-icon">🚨</div>
+            <div class="card-content">
+                <h3>{{ total_incidents }}</h3>
+                <p>Total Incidents</p>
+            </div>
+        </div>
+        <div class="summary-card resolved">
+            <div class="card-icon">✅</div>
+            <div class="card-content">
+                <h3>{{ resolved_incidents }}</h3>
+                <p>Resolved</p>
+            </div>
+        </div>
+        <div class="summary-card active">
+            <div class="card-icon">🔄</div>
+            <div class="card-content">
+                <h3>{{ active_incidents }}</h3>
+                <p>Active</p>
+            </div>
+        </div>
+        <div class="summary-card response">
+            <div class="card-icon">⏱️</div>
+            <div class="card-content">
+                <h3>{{ avg_response_time }} min</h3>
+                <p>Avg Response Time</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Charts Row 1 -->
+    <div class="charts-row">
+        <div class="chart-card">
+            <h3>Daily Incidents Trend</h3>
+            <canvas id="dailyChart"></canvas>
+        </div>
+        <div class="chart-card">
+            <h3>Incidents by Type</h3>
+            <canvas id="typeChart"></canvas>
+        </div>
+    </div>
+
+    <!-- Charts Row 2 -->
+    <div class="charts-row">
+        <div class="chart-card">
+            <h3>Incidents by Severity</h3>
+            <canvas id="severityChart"></canvas>
+        </div>
+        <div class="chart-card">
+            <h3>Response Time Trend</h3>
+            <canvas id="responseTimeChart"></canvas>
+        </div>
+    </div>
+
+    <!-- Status Distribution -->
+    <div class="status-distribution">
+        <h3>Incident Status Distribution</h3>
+        <div class="status-bars">
+            {% for status, count in incidents_by_status %}
+            <div class="status-bar-item">
+                <span class="status-label">{{ status|title }}</span>
+                <div class="progress-bar-container">
+                    <div class="progress-bar status-{{ status }}"
+                        style="width: {{ (count / total_incidents * 100)|round if total_incidents > 0 else 0 }}%;">
+                        {{ count }}
+                    </div>
+                </div>
+                <span class="status-count">{{ count }}</span>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+
+    <!-- Performance Tables Row -->
+    <div class="performance-row">
+        <!-- Top Responders -->
+        <div class="performance-card">
+            <h3>🏆 Top Responders</h3>
+            <table class="performance-table">
+                <thead>
+                    <tr>
+                        <th>Rank</th>
+                        <th>Name</th>
+                        <th>Type</th>
+                        <th>Incidents</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for responder in top_responders %}
+                    <tr>
+                        <td>#{{ loop.index }}</td>
+                        <td>{{ responder[0] }}</td>
+                        <td>
+                            {% if responder[1] == 'ambulance' %}🚑
+                            {% elif responder[1] == 'police' %}👮
+                            {% elif responder[1] == 'fire' %}🚒
+                            {% endif %}
+                            {{ responder[1]|title }}
+                        </td>
+                        <td>{{ responder[2] }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Top Helpers -->
+        <div class="performance-card">
+            <h3>👥 Top Community Helpers</h3>
+            <table class="performance-table">
+                <thead>
+                    <tr>
+                        <th>Rank</th>
+                        <th>Name</th>
+                        <th>Assists</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for helper in top_helpers %}
+                    <tr>
+                        <td>#{{ loop.index }}</td>
+                        <td>{{ helper[0] }}</td>
+                        <td>{{ helper[1] }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Helper Stats -->
+        <div class="performance-card">
+            <h3>🤝 Helper Statistics</h3>
+            <div class="stats-list">
+                <div class="stat-row">
+                    <span>Total Help Requests:</span>
+                    <strong>{{ total_helpers }}</strong>
+                </div>
+                <div class="stat-row">
+                    <span>Active Helpers:</span>
+                    <strong>{{ active_helpers }}</strong>
+                </div>
+                <div class="stat-row">
+                    <span>Completed Assists:</span>
+                    <strong>{{ completed_help }}</strong>
+                </div>
+                <div class="stat-row">
+                    <span>Success Rate:</span>
+                    <strong>
+                        {% if total_helpers > 0 %}
+                        {{ (completed_help / total_helpers * 100)|round }}%
+                        {% else %}
+                        0%
+                        {% endif %}
+                    </strong>
+                </div>
+            </div>
+        </div>
+    </div>
+    <!-- Recent Incidents Table -->
+    <div class="recent-incidents">
+        <h3>Recent Incidents</h3>
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Type</th>
+                    <th>Severity</th>
+                    <th>Status</th>
+                    <th>Reported</th>
+                    <th>Response Time</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for incident in recent_incidents %}
+                <tr>
+                    <td>#{{ incident.id }}</td>
+                    <td>{{ incident.incident_type }}</td>
+                    <td><span class="severity-badge severity-{{ incident.severity }}">{{ incident.severity }}</span>
+                    </td>
+                    <td><span class="status-badge status-{{ incident.status }}">{{ incident.status }}</span></td>
+                    <td>{{ incident.created_at.strftime('%Y-%m-%d %H:%M') }}</td>
+                    <td>
+                        {% set assignment = incident.assignments|first %}
+                        {% if assignment and assignment.responded_at %}
+                        {{ ((assignment.responded_at - incident.created_at).total_seconds() / 60)|round }} min
+                        {% else %}
+                        Pending
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<style>
+    .data-table {
+        width: 100%;
+        border-collapse: collapse;
+        margin-top: 20px;
+    }
+
+    .data-table th {
+        text-align: left;
+        padding: 12px;
+        background: #f8f9fa;
+        border-bottom: 2px solid #dee2e6;
+    }
+
+    .data-table td {
+        padding: 12px;
+        border-bottom: 1px solid #dee2e6;
+    }
+
+    .severity-badge,
+    .status-badge {
+        padding: 4px 8px;
+        border-radius: 4px;
+        font-size: 12px;
+        font-weight: bold;
+        text-transform: uppercase;
+    }
+
+    .severity-critical {
+        background: #fee2e2;
+        color: #991b1b;
+    }
+
+    .severity-high {
+        background: #ffedd5;
+        color: #9a3412;
+    }
+
+    .severity-medium {
+        background: #fef9c3;
+        color: #854d00;
+    }
+
+    .severity-low {
+        background: #f0fdf4;
+        color: #166534;
+    }
+
+    .status-resolved {
+        background: #dcfce7;
+        color: #166534;
+    }
+
+    .status-reported {
+        background: #fef9c3;
+        color: #854d00;
+    }
+
+    .status-dispatched {
+        background: #e0f2fe;
+        color: #075985;
+    }
+</style>
+
+<!-- Chart.js Library -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<script>
+    // Initialize charts
+    document.addEventListener('DOMContentLoaded', function () {
+        loadDailyChart();
+        loadTypeChart();
+        loadSeverityChart();
+        loadResponseTimeChart();
+    });
+
+    function changeDays(days) {
+        window.location.href = "{{ url_for('analytics_dashboard') }}?days=" + days;
+    }
+
+    function exportData(type) {
+        if (type === 'incidents') {
+            window.location.href = "{{ url_for('export_incidents') }}";
+        } else {
+            window.location.href = "{{ url_for('export_responders') }}";
+        }
+    }
+
+    function loadDailyChart() {
+        fetch('/api/analytics/chart-data?type=daily&days={{ days }}')
+            .then(response => response.json())
+            .then(data => {
+                new Chart(document.getElementById('dailyChart'), {
+                    type: 'line',
+                    data: {
+                        labels: data.map(d => d.label),
+                        datasets: [{
+                            label: 'Incidents',
+                            data: data.map(d => d.value),
+                            borderColor: '#d32f2f',
+                            backgroundColor: 'rgba(211, 47, 47, 0.1)',
+                            tension: 0.2
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        scales: {
+                            y: {
+                                beginAtZero: true,
+                                ticks: {
+                                    stepSize: 1
+                                }
+                            }
+                        }
+                    }
+                });
+            });
+    }
+
+    function loadTypeChart() {
+        fetch('/api/analytics/chart-data?type=type')
+            .then(response => response.json())
+            .then(data => {
+                new Chart(document.getElementById('typeChart'), {
+                    type: 'doughnut',
+                    data: {
+                        labels: data.map(d => d.label),
+                        datasets: [{
+                            data: data.map(d => d.value),
+                            backgroundColor: [
+                                '#dc3545',
+                                '#28a745',
+                                '#007bff',
+                                '#ffc107',
+                                '#17a2b8',
+                                '#6610f2',
+                                '#e83e8c'
+                            ]
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: {
+                                position: 'bottom'
+                            }
+                        }
+                    }
+                });
+            });
+    }
+
+    function loadSeverityChart() {
+        fetch('/api/analytics/chart-data?type=severity')
+            .then(response => response.json())
+            .then(data => {
+                new Chart(document.getElementById('severityChart'), {
+                    type: 'bar',
+                    data: {
+                        labels: data.map(d => d.label),
+                        datasets: [{
+                            label: 'Incidents Count',
+                            data: data.map(d => d.value),
+                            backgroundColor: [
+                                '#b71c1c', // critical
+                                '#d32f2f', // high
+                                '#f44336', // medium
+                                '#ef5350'  // low
+                            ]
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        scales: {
+                            y: {
+                                beginAtZero: true
+                            }
+                        }
+                    }
+                });
+            });
+    }
+
+    function loadResponseTimeChart() {
+        fetch('/api/analytics/chart-data?type=response_time&days={{ days }}')
+            .then(response => response.json())
+            .then(data => {
+                new Chart(document.getElementById('responseTimeChart'), {
+                    type: 'line',
+                    data: {
+                        labels: data.map(d => d.label),
+                        datasets: [{
+                            label: 'Avg Response Time (min)',
+                            data: data.map(d => d.value),
+                            borderColor: '#17a2b8',
+                            backgroundColor: 'rgba(23, 162, 184, 0.1)',
+                            fill: true,
+                            tension: 0.3
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        scales: {
+                            y: {
+                                beginAtZero: true
+                            }
+                        }
+                    }
+                });
+            });
+    }
+</script>
+
+<style>
+    .analytics-container {
+        max-width: 1200px;
+        margin: 20px auto;
+        padding: 0 20px;
+    }
+
+    .analytics-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 30px;
+    }
+
+    .header-actions {
+        display: flex;
+        gap: 20px;
+        align-items: center;
+    }
+
+    .date-filter select {
+        padding: 8px 12px;
+        border-radius: 4px;
+        border: 1px solid #ddd;
+    }
+
+    .export-buttons {
+        display: flex;
+        gap: 10px;
+    }
+
+    /* Summary Cards */
+    .summary-cards {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 20px;
+        margin-bottom: 30px;
+    }
+
+    .summary-card {
+        background: white;
+        padding: 20px;
+        border-radius: 12px;
+        display: flex;
+        align-items: center;
+        gap: 15px;
+        box-shadow: 0 4px 6px rgba(0, 0, 0, 0.05);
+        border: 1px solid #eee;
+    }
+
+    .card-icon {
+        font-size: 32px;
+        width: 60px;
+        height: 60px;
+        background: #f8f9fa;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .card-content h3 {
+        font-size: 24px;
+        margin-bottom: 5px;
+        color: #333;
+    }
+
+    .card-content p {
+        color: #666;
+        font-size: 14px;
+        margin: 0;
+    }
+
+    .summary-card.total {
+        border-bottom: 4px solid #333;
+    }
+
+    .summary-card.resolved {
+        border-bottom: 4px solid #28a745;
+    }
+
+    .summary-card.active {
+        border-bottom: 4px solid #ffc107;
+    }
+
+    .summary-card.response {
+        border-bottom: 4px solid #d32f2f;
+    }
+
+    /* Charts */
+    .charts-row {
+        display: grid;
+        grid-template-columns: 1.5fr 1fr;
+        gap: 20px;
+        margin-bottom: 20px;
+    }
+
+    .chart-card {
+        background: white;
+        padding: 25px;
+        border-radius: 12px;
+        box-shadow: 0 4px 6px rgba(0, 0, 0, 0.05);
+        border: 1px solid #eee;
+        height: 350px;
+    }
+
+    .chart-card h3 {
+        margin-bottom: 20px;
+        font-size: 18px;
+        color: #333;
+    }
+
+    /* Status Distribution */
+    .status-distribution {
+        background: white;
+        padding: 25px;
+        border-radius: 12px;
+        box-shadow: 0 4px 6px rgba(0, 0, 0, 0.05);
+        border: 1px solid #eee;
+        margin-bottom: 20px;
+    }
+
+    .status-bars {
+        margin-top: 20px;
+    }
+
+    .status-bar-item {
+        display: flex;
+        align-items: center;
+        gap: 15px;
+        margin-bottom: 15px;
+    }
+
+    .status-label {
+        width: 100px;
+        font-size: 14px;
+        font-weight: 500;
+    }
+
+    .progress-bar-container {
+        flex: 1;
+        height: 25px;
+        background: #f0f0f0;
+        border-radius: 12px;
+        overflow: hidden;
+    }
+
+    .progress-bar {
+        height: 100%;
+        background: #d32f2f;
+        color: white;
+        font-size: 12px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        transition: width 0.5s ease-in-out;
+    }
+
+    .progress-bar.status-reported {
+        background: #ffc107;
+        color: #333;
+    }
+
+    .progress-bar.status-approved {
+        background: #17a2b8;
+    }
+
+    .progress-bar.status-dispatched {
+        background: #007bff;
+    }
+
+    .progress-bar.status-resolved {
+        background: #28a745;
+    }
+
+    /* Performance Row */
+    .performance-row {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 20px;
+        margin-bottom: 40px;
+    }
+
+    .performance-card {
+        background: white;
+        padding: 25px;
+        border-radius: 12px;
+        box-shadow: 0 4px 6px rgba(0, 0, 0, 0.05);
+        border: 1px solid #eee;
+    }
+
+    .performance-table {
+        width: 100%;
+        border-collapse: collapse;
+        margin-top: 15px;
+    }
+
+    .performance-table th {
+        text-align: left;
+        font-size: 12px;
+        color: #999;
+        padding-bottom: 10px;
+        border-bottom: 1px solid #eee;
+    }
+
+    .performance-table td {
+        padding: 12px 0;
+        font-size: 14px;
+        border-bottom: 1px solid #f9f9f9;
+    }
+
+    .stats-list {
+        margin-top: 15px;
+    }
+
+    .stat-row {
+        display: flex;
+        justify-content: space-between;
+        padding: 12px 0;
+        border-bottom: 1px solid #f9f9f9;
+    }
+
+    .stat-row span {
+        color: #666;
+        font-size: 14px;
+    }
+
+    .stat-row strong {
+        color: #d32f2f;
+    }
+
+    @media (max-width: 1024px) {
+        .summary-cards {
+            grid-template-columns: repeat(2, 1fr);
+        }
+
+        .charts-row {
+            grid-template-columns: 1fr;
+        }
+
+        .performance-row {
+            grid-template-columns: 1fr;
+        }
+    }
+
+    @media (max-width: 768px) {
+        .analytics-header {
+            flex-direction: column;
+            align-items: flex-start;
+            gap: 20px;
+        }
+
+        .header-actions {
+            flex-direction: column;
+            width: 100%;
+            align-items: stretch;
+        }
+    }
+</style>
+{% endblock %}

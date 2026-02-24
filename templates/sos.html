@@ -1,0 +1,529 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="sos-container">
+    <!-- SOS Header -->
+    <div class="sos-header">
+        <div class="sos-icon">🆘</div>
+        <h1>{{ t('sos_emergency') if t('sos_emergency') != 'sos_emergency' else 'SOS Emergency' }}</h1>
+        <p>{{ t('sos_hold_instruction') if t('sos_hold_instruction') != 'sos_hold_instruction' else 'Press and hold the
+            button for 3 seconds to send emergency alert' }}</p>
+    </div>
+
+    <!-- SOS Button -->
+    <div class="sos-button-container">
+        <button id="sosButton" class="sos-button" onmousedown="startSOSTimer()" onmouseup="cancelSOSTimer()"
+            onmouseleave="cancelSOSTimer()" ontouchstart="startSOSTimer()" ontouchend="cancelSOSTimer()"
+            ontouchcancel="cancelSOSTimer()">
+            🆘
+        </button>
+        <div id="sosProgress" class="sos-progress">
+            <div id="sosProgressBar" class="sos-progress-bar"></div>
+        </div>
+        <p id="sosInstruction" class="sos-instruction">{{ t('sos_press_instruction') if t('sos_press_instruction') !=
+            'sos_press_instruction' else 'Press and hold for 3 seconds' }}</p>
+    </div>
+
+    <!-- Quick Problem Selection -->
+    <div class="quick-problems" id="quickProblems" style="display: none;">
+        <h3>{{ t('whats_problem') if t('whats_problem') != 'whats_problem' else "What's the problem?" }}</h3>
+        <div class="problem-grid">
+            <button class="problem-btn medical" onclick="quickSOS('Medical')">
+                🚑 {{ t('medical') }}
+            </button>
+            <button class="problem-btn fire" onclick="quickSOS('Fire')">
+                🔥 {{ t('fire') }}
+            </button>
+            <button class="problem-btn crime" onclick="quickSOS('Crime')">
+                👮 {{ t('crime') }}
+            </button>
+            <button class="problem-btn accident" onclick="quickSOS('Accident')">
+                🚗 {{ t('accident') }}
+            </button>
+            <button class="problem-btn other" onclick="quickSOS('Other')">
+                ❓ {{ t('other') }}
+            </button>
+        </div>
+        <p class="quick-note">{{ t('sos_quick_note') if t('sos_quick_note') != 'sos_quick_note' else 'Select problem
+            type to send immediate alert' }}</p>
+    </div>
+
+    <!-- Status Messages -->
+    <div id="sosStatus" class="sos-status"></div>
+
+    <!-- Safety Tips -->
+    <div class="safety-tips">
+        <h4>📋 {{ t('waiting_help') if t('waiting_help') != 'waiting_help' else 'While waiting for help:' }}</h4>
+        <ul>
+            <li>{{ t('stay_safe') if t('stay_safe') != 'stay_safe' else 'Stay where you are if it\'s safe' }}</li>
+            <li>{{ t('keep_phone_charged') if t('keep_phone_charged') != 'keep_phone_charged' else 'Keep your phone
+                charged and nearby' }}</li>
+            <li>{{ t('share_live_location') if t('share_live_location') != 'share_live_location' else 'Share your live
+                location with trusted contacts' }}</li>
+            <li>{{ t('listen_sirens') if t('listen_sirens') != 'listen_sirens' else 'Listen for emergency vehicle
+                sirens' }}</li>
+            <li>{{ t('move_lit_area') if t('move_lit_area') != 'move_lit_area' else 'If possible, move to a well-lit
+                area' }}</li>
+        </ul>
+    </div>
+</div>
+
+<script>
+    let sosTimer;
+    let sosProgress = 0;
+    let isPressing = false;
+    let locationData = null;
+
+    // Get location immediately on page load
+    document.addEventListener('DOMContentLoaded', function () {
+        getLocation();
+
+        // Pre-warm location services
+        if (navigator.geolocation) {
+            navigator.geolocation.getCurrentPosition(
+                function (position) {
+                    locationData = {
+                        lat: position.coords.latitude,
+                        lng: position.coords.longitude
+                    };
+                    console.log('Location ready');
+                },
+                function (error) {
+                    console.log('Location error:', error);
+                    showStatus('⚠️ Please enable location services for SOS', 'warning');
+                }
+            );
+        }
+    });
+
+    function getLocation() {
+        return new Promise((resolve, reject) => {
+            if (!navigator.geolocation) {
+                reject('Geolocation not supported');
+                return;
+            }
+
+            navigator.geolocation.getCurrentPosition(
+                (position) => {
+                    locationData = {
+                        lat: position.coords.latitude,
+                        lng: position.coords.longitude
+                    };
+                    resolve(locationData);
+                },
+                (error) => {
+                    reject(error);
+                }
+            );
+        });
+    }
+
+    function startSOSTimer() {
+        if (isPressing) return;
+
+        isPressing = true;
+        sosProgress = 0;
+
+        // Show quick problems as alternative
+        document.getElementById('quickProblems').style.display = 'block';
+
+        // Update instruction
+        document.getElementById('sosInstruction').innerHTML = 'Release to cancel • Holding <span id="sosCounter">3</span>s';
+
+        // Start progress animation
+        const progressBar = document.getElementById('sosProgressBar');
+        const counter = document.getElementById('sosCounter');
+
+        sosTimer = setInterval(() => {
+            sosProgress += 0.1;
+            progressBar.style.width = (sosProgress / 3 * 100) + '%';
+
+            if (counter) {
+                counter.textContent = Math.ceil(3 - sosProgress);
+            }
+
+            if (sosProgress >= 3) {
+                // SOS triggered!
+                clearInterval(sosTimer);
+                triggerSOS();
+            }
+        }, 100);
+    }
+
+    function cancelSOSTimer() {
+        if (!isPressing) return;
+
+        clearInterval(sosTimer);
+        isPressing = false;
+
+        // Reset UI
+        document.getElementById('sosProgressBar').style.width = '0%';
+        document.getElementById('sosInstruction').innerHTML = 'Press and hold for 3 seconds';
+    }
+
+    function triggerSOS() {
+        // Vibrate if supported (mobile)
+        if (navigator.vibrate) {
+            navigator.vibrate([500, 200, 500]);
+        }
+
+        // Change button appearance
+        const sosButton = document.getElementById('sosButton');
+        sosButton.style.background = '#28a745';
+        sosButton.style.transform = 'scale(1.1)';
+        sosButton.style.animation = 'pulse 1s infinite';
+
+        showStatus('🆘 SOS ALERT SENT! Help is on the way.', 'success');
+
+        // Get location and send SOS
+        getLocation().then(location => {
+            sendSOS(location);
+        }).catch(() => {
+            // Send SOS even without location (but warn)
+            sendSOS(null);
+            showStatus('⚠️ Location unavailable. Please enable GPS.', 'warning');
+        });
+
+        // Reset button after 3 seconds
+        setTimeout(() => {
+            sosButton.style.background = '#dc3545';
+            sosButton.style.transform = 'scale(1)';
+            sosButton.style.animation = 'none';
+            isPressing = false;
+        }, 3000);
+    }
+
+    function sendSOS(location) {
+        const sosData = {
+            latitude: location ? location.lat : null,
+            longitude: location ? location.lng : null,
+            timestamp: new Date().toISOString()
+        };
+
+        fetch('/api/sos-quick', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify(sosData)
+        })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    showStatus(`✅ Emergency reported! Incident #${data.incident_id}`, 'success');
+
+                    // Redirect to tracking page after 2 seconds
+                    setTimeout(() => {
+                        window.location.href = `/track-incident/${data.incident_id}`;
+                    }, 2000);
+                } else if (data.error) {
+                    showStatus('❌ Error: ' + data.error, 'error');
+                } else {
+                    showStatus('❌ Failed to send SOS. Try again.', 'error');
+                }
+            })
+            .catch(error => {
+                console.error('SOS error:', error);
+                showStatus('❌ Network error. Please try again.', 'error');
+            });
+    }
+
+    function quickSOS(problemType) {
+        // Quick SOS with problem type
+        showStatus(`Sending ${problemType} alert...`, 'info');
+
+        getLocation().then(location => {
+            const sosData = {
+                latitude: location.lat,
+                longitude: location.lng,
+                problem_type: problemType,
+                description: `SOS Alert - ${problemType} emergency`,
+                timestamp: new Date().toISOString()
+            };
+
+            fetch('/sos', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/x-www-form-urlencoded',
+                },
+                body: new URLSearchParams({
+                    latitude: location.lat,
+                    longitude: location.lng,
+                    problem_type: problemType,
+                    description: `SOS Alert - ${problemType} emergency`
+                })
+            })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        showStatus(`✅ ${problemType} alert sent!`, 'success');
+                        setTimeout(() => {
+                            window.location.href = `/track-incident/${data.incident_id}`;
+                        }, 1500);
+                    } else {
+                        showStatus('❌ Error sending alert', 'error');
+                    }
+                });
+        }).catch(err => {
+            showStatus('❌ Location required for quick SOS', 'error');
+        });
+    }
+
+    function showStatus(message, type) {
+        const statusDiv = document.getElementById('sosStatus');
+        statusDiv.innerHTML = message;
+        statusDiv.className = 'sos-status ' + type;
+        statusDiv.style.display = 'block';
+
+        // Auto hide after 5 seconds for non-critical messages
+        if (type !== 'success') {
+            setTimeout(() => {
+                statusDiv.style.display = 'none';
+            }, 5000);
+        }
+    }
+</script>
+
+<style>
+    .sos-container {
+        max-width: 600px;
+        margin: 40px auto;
+        padding: 20px;
+    }
+
+    .sos-header {
+        text-align: center;
+        margin-bottom: 40px;
+    }
+
+    .sos-icon {
+        font-size: 80px;
+        margin-bottom: 20px;
+        animation: sosPulse 2s infinite;
+    }
+
+    .sos-header h1 {
+        font-size: 32px;
+        color: #dc3545;
+        margin: 10px 0;
+        font-weight: 800;
+    }
+
+    .sos-header p {
+        color: #666;
+        font-size: 16px;
+    }
+
+    .sos-button-container {
+        text-align: center;
+        margin: 40px 0;
+    }
+
+    .sos-button {
+        width: 220px;
+        height: 220px;
+        border-radius: 50%;
+        background: #dc3545;
+        color: white;
+        font-size: 90px;
+        border: 8px solid rgba(220, 53, red, 0.2);
+        box-shadow: 0 15px 40px rgba(220, 53, 69, 0.4);
+        cursor: pointer;
+        transition: all 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        margin-bottom: 25px;
+        user-select: none;
+        -webkit-tap-highlight-color: transparent;
+    }
+
+    .sos-button:active {
+        transform: scale(0.92);
+    }
+
+    .sos-progress {
+        width: 250px;
+        height: 10px;
+        background: #eee;
+        border-radius: 10px;
+        margin: 15px auto;
+        overflow: hidden;
+        position: relative;
+    }
+
+    .sos-progress-bar {
+        width: 0%;
+        height: 100%;
+        background: linear-gradient(90deg, #ffc107, #dc3545);
+        transition: width 0.1s linear;
+    }
+
+    .sos-instruction {
+        color: #666;
+        font-size: 15px;
+        font-weight: 500;
+    }
+
+    .quick-problems {
+        margin: 40px 0;
+        padding: 30px;
+        background: white;
+        border-radius: 16px;
+        box-shadow: 0 4px 15px rgba(0, 0, 0, 0.05);
+    }
+
+    .quick-problems h3 {
+        text-align: center;
+        margin-bottom: 25px;
+        color: #333;
+        font-size: 20px;
+    }
+
+    .problem-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+        gap: 15px;
+    }
+
+    .problem-btn {
+        padding: 20px 10px;
+        border: none;
+        border-radius: 12px;
+        font-size: 15px;
+        font-weight: 700;
+        cursor: pointer;
+        transition: all 0.2s;
+        color: white;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 8px;
+    }
+
+    .problem-btn.medical {
+        background: #28a745;
+    }
+
+    .problem-btn.fire {
+        background: #dc3545;
+    }
+
+    .problem-btn.crime {
+        background: #007bff;
+    }
+
+    .problem-btn.accident {
+        background: #fd7e14;
+    }
+
+    .problem-btn.other {
+        background: #6c757d;
+    }
+
+    .problem-btn:hover {
+        transform: translateY(-5px);
+        box-shadow: 0 8px 20px rgba(0, 0, 0, 0.15);
+    }
+
+    .sos-status {
+        text-align: center;
+        padding: 20px;
+        border-radius: 12px;
+        margin: 25px 0;
+        display: none;
+        font-weight: 700;
+        animation: fadeIn 0.3s ease;
+    }
+
+    .sos-status.success {
+        background: #d4edda;
+        color: #155724;
+        border: 1px solid #c3e6cb;
+    }
+
+    .sos-status.error {
+        background: #f8d7da;
+        color: #721c24;
+        border: 1px solid #f5c6cb;
+    }
+
+    .sos-status.warning {
+        background: #fff3cd;
+        color: #856404;
+        border: 1px solid #ffeeba;
+    }
+
+    .sos-status.info {
+        background: #d1ecf1;
+        color: #0c5460;
+        border: 1px solid #bee5eb;
+    }
+
+    .safety-tips {
+        margin-top: 50px;
+        padding: 25px;
+        background: #f0f7ff;
+        border-radius: 16px;
+        border-left: 6px solid #007bff;
+    }
+
+    .safety-tips h4 {
+        color: #0056b3;
+        margin-bottom: 15px;
+        font-size: 18px;
+    }
+
+    .safety-tips ul {
+        margin-left: 20px;
+        color: #444;
+    }
+
+    .safety-tips li {
+        margin-bottom: 10px;
+        font-size: 15px;
+    }
+
+    @keyframes sosPulse {
+        0% {
+            transform: scale(1);
+            opacity: 1;
+        }
+
+        50% {
+            transform: scale(1.1);
+            opacity: 0.8;
+        }
+
+        100% {
+            transform: scale(1);
+            opacity: 1;
+        }
+    }
+
+    @keyframes fadeIn {
+        from {
+            opacity: 0;
+            transform: translateY(10px);
+        }
+
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+
+    @media (max-width: 600px) {
+        .sos-button {
+            width: 180px;
+            height: 180px;
+            font-size: 70px;
+        }
+
+        .problem-grid {
+            grid-template-columns: repeat(2, 1fr);
+        }
+
+        .sos-container {
+            padding: 15px;
+        }
+    }
+</style>
+{% endblock %}

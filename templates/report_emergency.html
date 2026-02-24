@@ -1,0 +1,115 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="form-container">
+    <h2>🚨 {{ t('report_emergency') }}</h2>
+    <p class="form-subtitle">{{ t('report_subtitle') }}</p>
+
+    <div class="location-status" id="locationStatus">
+        <p>📍 {{ t('getting_location') }}...</p>
+    </div>
+
+    <form method="POST" action="{{ url_for('report_emergency') }}" id="emergencyForm">
+        <div class="form-group">
+            <label for="incident_type">{{ t('emergency_type') }} *</label>
+            <select id="incident_type" name="incident_type" required class="form-select">
+                <option value="">{{ t('select_type') }}</option>
+                <option value="Fire">🔥 {{ t('fire') }}</option>
+                <option value="Medical">🚑 {{ t('medical') }}</option>
+                <option value="Crime">👮 {{ t('crime') }}</option>
+                <option value="Accident">🚗 {{ t('accident') }}</option>
+                <option value="Other">{{ t('other') }}</option>
+            </select>
+        </div>
+
+        <div class="form-group">
+            <label for="description">{{ t('description') }} *</label>
+            <textarea id="description" name="description" rows="4" required
+                placeholder="{{ t('description_placeholder') }}"></textarea>
+        </div>
+
+        <!-- Hidden fields for location -->
+        <input type="hidden" id="latitude" name="latitude" value="">
+        <input type="hidden" id="longitude" name="longitude" value="">
+        <input type="hidden" id="location_address" name="location_address" value="">
+
+        <div class="form-group">
+            <button type="submit" class="btn btn-emergency" id="submitBtn">
+                🚨 REPORT EMERGENCY
+            </button>
+        </div>
+
+        <div class="form-footer">
+            <p>Emergency services will be notified immediately.</p>
+            <p><small>Only use this for real emergencies.</small></p>
+        </div>
+    </form>
+</div>
+
+<script>
+    // Get user's location when page loads
+    document.addEventListener('DOMContentLoaded', function () {
+        const locationStatus = document.getElementById('locationStatus');
+        const latInput = document.getElementById('latitude');
+        const lngInput = document.getElementById('longitude');
+        const addressInput = document.getElementById('location_address');
+
+        if (navigator.geolocation) {
+            navigator.geolocation.getCurrentPosition(
+                function (position) {
+                    // Success - got location
+                    const lat = position.coords.latitude;
+                    const lng = position.coords.longitude;
+
+                    latInput.value = lat;
+                    lngInput.value = lng;
+
+                    // Get address from coordinates (reverse geocoding)
+                    fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}`)
+                        .then(response => response.json())
+                        .then(data => {
+                            const address = data.display_name || 'Location captured';
+                            addressInput.value = address;
+                            locationStatus.innerHTML = `<p>✅ Location captured: ${address.substring(0, 100)}...</p>`;
+                        })
+                        .catch(() => {
+                            locationStatus.innerHTML = `<p>✅ Location coordinates captured (${lat.toFixed(4)}, ${lng.toFixed(4)})</p>`;
+                        });
+                },
+                function (error) {
+                    // Error getting location
+                    let message = 'Unable to get your location. ';
+                    switch (error.code) {
+                        case error.PERMISSION_DENIED:
+                            message += 'Please enable location services.';
+                            break;
+                        case error.POSITION_UNAVAILABLE:
+                            message += 'Location information unavailable.';
+                            break;
+                        case error.TIMEOUT:
+                            message += 'Location request timed out.';
+                            break;
+                    }
+                    locationStatus.innerHTML = `<p class="error">❌ ${message}</p>`;
+                    locationStatus.style.color = '#a94442';
+                }
+            );
+        } else {
+            locationStatus.innerHTML = '<p class="error">❌ Geolocation is not supported by your browser.</p>';
+            locationStatus.style.color = '#a94442';
+        }
+    });
+
+    // Confirm before submitting
+    document.getElementById('emergencyForm').addEventListener('submit', function (e) {
+        if (!confirm('This will alert emergency services. Continue?')) {
+            e.preventDefault();
+            return false;
+        }
+
+        // Disable button to prevent double submission
+        document.getElementById('submitBtn').disabled = true;
+        document.getElementById('submitBtn').textContent = 'REPORTING...';
+    });
+</script>
+{% endblock %}

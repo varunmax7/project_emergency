@@ -1,0 +1,297 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="dashboard">
+    <div class="welcome-card">
+        <h2>Welcome, {{ user.name }}!</h2>
+        <div class="verification-status status-{{ user.verification_status }}">
+            Status: {{ user.verification_status|upper }}
+        </div>
+    </div>
+
+    {% if user.verification_status == 'verified' %}
+    <!-- SOS Section - Most Prominent -->
+    <div class="sos-section">
+        <a href="{{ url_for('sos_emergency') }}" class="sos-main-button">
+            <div class="sos-icon-large">🆘</div>
+            <div class="sos-text">
+                <h2>{{ t('sos_emergency')|upper }}</h2>
+                <p>{{ t('sos_main_desc') if t('sos_main_desc') != 'sos_main_desc' else 'Press for immediate help •
+                    Auto-detects your location' }}</p>
+            </div>
+        </a>
+    </div>
+
+    <!-- Quick Actions Grid -->
+    <div class="emergency-grid">
+        <a href="{{ url_for('report_emergency') }}" class="emergency-card">
+            <div class="card-icon">📝</div>
+            <h3>{{ t('report_emergency') }}</h3>
+            <p>{{ t('detailed_report_desc') if t('detailed_report_desc') != 'detailed_report_desc' else 'Detailed
+                emergency report' }}</p>
+        </a>
+
+        <a href="{{ url_for('voice_report') }}" class="emergency-card">
+            <div class="card-icon">🎤</div>
+            <h3>{{ t('voice_report') }}</h3>
+            <p>{{ t('voice_report_note') }}</p>
+        </a>
+
+        <a href="{{ url_for('my_incidents') }}" class="emergency-card">
+            <div class="card-icon">📋</div>
+            <h3>{{ t('my_reports') }}</h3>
+            <p>{{ t('view_your_history') if t('view_your_history') != 'view_your_history' else 'View your report
+                history' }}</p>
+        </a>
+    </div>
+
+    <!-- Recent Incidents Section -->
+    {% if recent_incidents %}
+    <div class="recent-incidents">
+        <h3>Recent Reports</h3>
+        <div class="incident-mini-list">
+            {% for incident in recent_incidents %}
+            <a href="{{ url_for('view_incident', incident_id=incident.id) }}" class="incident-mini-item">
+                <span class="incident-type-mini">
+                    {% if incident.incident_type == 'Fire' %}🔥
+                    {% elif incident.incident_type == 'Medical' %}🚑
+                    {% elif incident.incident_type == 'Crime' %}👮
+                    {% elif incident.incident_type == 'Accident' %}🚗
+                    {% else %}🚨
+                    {% endif %}
+                </span>
+                <span class="incident-info">
+                    <strong>{{ incident.incident_type }}</strong>
+                    <small>{{ incident.created_at.strftime('%H:%M %d/%m') }}</small>
+                </span>
+                <span class="status-dot status-{{ incident.status }}"></span>
+            </a>
+            {% endfor %}
+        </div>
+        <div class="view-all-link">
+            <a href="{{ url_for('my_incidents') }}">View all reports →</a>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Helper Status Card -->
+    <div class="helper-status-card">
+        <h3>Community Helper Status</h3>
+        {% if user.helper_status == 'helping' %}
+        <p class="status-helping">🆘 You are currently helping with an emergency</p>
+        <a href="{{ url_for('helper_assignments') }}" class="btn btn-primary">View Your Task</a>
+        {% else %}
+        <p class="status-available">✅ You are available to help nearby emergencies</p>
+        <p class="helper-note">Make sure location is enabled to receive help requests.</p>
+        <a href="{{ url_for('helper_assignments') }}" class="btn btn-secondary">Check Requests</a>
+        {% endif %}
+    </div>
+
+    <div class="quick-actions">
+        <h3>Quick Actions</h3>
+        <div class="action-grid">
+            <div class="action-card" onclick="window.location.href='{{ url_for('report_emergency') }}';">
+                <div class="action-icon">🚨</div>
+                <h4>Report Emergency</h4>
+                <p>Create new emergency report</p>
+            </div>
+            <div class="action-card" onclick="window.location.href='{{ url_for('my_incidents') }}';">
+                <div class="action-icon">📋</div>
+                <h4>My Reports</h4>
+                <p>View your emergency reports</p>
+            </div>
+            <div class="action-card" onclick="location.href='#';">
+                <div class="action-icon">📍</div>
+                <h4>Emergency Contacts</h4>
+                <p>Manage emergency contacts</p>
+            </div>
+            <div class="action-card" onclick="location.href='#';">
+                <div class="action-icon">⚙️</div>
+                <h4>Settings</h4>
+                <p>Update your profile</p>
+            </div>
+        </div>
+    </div>
+
+    <style>
+        .sos-section {
+            margin: 20px 0 30px 0;
+        }
+
+        .sos-main-button {
+            display: flex;
+            align-items: center;
+            background: linear-gradient(135deg, #dc3545, #c82333);
+            padding: 25px;
+            border-radius: 20px;
+            text-decoration: none;
+            color: white;
+            box-shadow: 0 10px 30px rgba(220, 53, 69, 0.4);
+            transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            border: 2px solid rgba(255, 255, 255, 0.2);
+        }
+
+        .sos-main-button:hover {
+            transform: translateY(-5px) scale(1.02);
+            box-shadow: 0 15px 40px rgba(220, 53, 69, 0.6);
+            border-color: rgba(255, 255, 255, 0.5);
+        }
+
+        .sos-icon-large {
+            font-size: 64px;
+            margin-right: 25px;
+            animation: pulse-sos 2s infinite;
+        }
+
+        .sos-text h2 {
+            font-size: 32px;
+            margin: 0 0 5px 0;
+            font-weight: 800;
+            letter-spacing: 1px;
+        }
+
+        .sos-text p {
+            font-size: 16px;
+            margin: 0;
+            opacity: 0.9;
+            font-weight: 500;
+        }
+
+        @keyframes pulse-sos {
+            0% {
+                transform: scale(1);
+                filter: drop-shadow(0 0 0px #fff);
+            }
+
+            50% {
+                transform: scale(1.1);
+                filter: drop-shadow(0 0 15px #fff);
+            }
+
+            100% {
+                transform: scale(1);
+                filter: drop-shadow(0 0 0px #fff);
+            }
+        }
+
+        .emergency-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 20px;
+            margin: 30px 0;
+        }
+
+        .emergency-card {
+            background: white;
+            border: 1px solid #eee;
+            border-radius: 16px;
+            padding: 25px 20px;
+            text-align: center;
+            text-decoration: none;
+            color: #333;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+        }
+
+        .emergency-card:hover {
+            transform: translateY(-8px);
+            box-shadow: 0 12px 25px rgba(0, 0, 0, 0.1);
+            border-color: #dc3545;
+        }
+
+        .card-icon {
+            font-size: 40px;
+            margin-bottom: 15px;
+            display: block;
+        }
+
+        .emergency-card h3 {
+            font-size: 18px;
+            margin: 0 0 8px 0;
+            font-weight: 700;
+        }
+
+        .emergency-card p {
+            font-size: 13px;
+            color: #666;
+            margin: 0;
+            line-height: 1.4;
+        }
+
+        .helper-status-card {
+            background: white;
+            border: 1px solid #ddd;
+            border-radius: 12px;
+            padding: 20px;
+            margin: 20px 0;
+            text-align: center;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.05);
+        }
+
+        .helper-status-card h3 {
+            margin-bottom: 10px;
+            font-size: 20px;
+        }
+
+        .status-helping {
+            color: #d32f2f;
+            font-weight: bold;
+            margin-bottom: 15px;
+        }
+
+        .status-available {
+            color: #28a745;
+            font-weight: bold;
+            margin-bottom: 15px;
+        }
+
+        @media (max-width: 768px) {
+            .sos-main-button {
+                flex-direction: column;
+                text-align: center;
+                padding: 20px;
+            }
+
+            .sos-icon-large {
+                margin-right: 0;
+                margin-bottom: 15px;
+                font-size: 50px;
+            }
+
+            .sos-text h2 {
+                font-size: 24px;
+            }
+
+            .sos-text p {
+                font-size: 14px;
+            }
+        }
+    </style>
+    {% else %}
+    <div class="info-box">
+        <h3>⏳ Verification Pending</h3>
+        <p>Your account is waiting for admin verification.</p>
+        <p>You'll be able to report emergencies once verified.</p>
+        <p><small>This usually takes 24-48 hours.</small></p>
+    </div>
+    {% endif %}
+</div>
+
+<script>
+    function quickEmergency() {
+        if (confirm('REPORT EMERGENCY? This will immediately alert emergency services with your current location.')) {
+            if (navigator.geolocation) {
+                navigator.geolocation.getCurrentPosition(function (position) {
+                    // Redirect to report form with location
+                    window.location.href = "{{ url_for('report_emergency') }}";
+                }, function () {
+                    // Still go to form even if location fails
+                    window.location.href = "{{ url_for('report_emergency') }}";
+                });
+            } else {
+                window.location.href = "{{ url_for('report_emergency') }}";
+            }
+        }
+    }
+</script>
+{% endblock %}

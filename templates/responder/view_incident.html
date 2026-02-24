@@ -1,0 +1,279 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="incident-details">
+    <div class="incident-header">
+        <h2>Incident #{{ incident.id }}</h2>
+        <span class="status-badge status-{{ incident.status }}">
+            {{ incident.status|upper }}
+        </span>
+    </div>
+
+    <div class="severity-banner severity-{{ incident.severity }}">
+        {% if incident.severity == "critical" %}🔴 CRITICAL
+        {% elif incident.severity == "high" %}🟠 HIGH
+        {% elif incident.severity == "medium" %}🟡 MEDIUM
+        {% else %}🟢 LOW
+        {% endif %} PRIORITY
+    </div>
+
+    <div class="incident-card">
+        <div class="incident-info">
+            <div class="info-row">
+                <span class="info-label">Type:</span>
+                <span class="info-value">
+                    {% if incident.incident_type == "Fire" %}🔥
+                    {% elif incident.incident_type == "Medical" %}🚑
+                    {% elif incident.incident_type == "Crime" %}👮
+                    {% elif incident.incident_type == "Accident" %}🚗
+                    {% else %}🚨
+                    {% endif %}
+                    {{ incident.incident_type }}
+                </span>
+            </div>
+
+            <div class="info-row">
+                <span class="info-label">Reported:</span>
+                <span class="info-value">{{ incident.created_at.strftime("%Y-%m-%d %H:%M") }}</span>
+            </div>
+
+            <div class="info-row">
+                <span class="info-label">Description:</span>
+                <span class="info-value description">{{ incident.description }}</span>
+            </div>
+
+            {% if incident.location_address %}
+            <div class="info-row">
+                <span class="info-label">Location:</span>
+                <span class="info-value">{{ incident.location_address }}</span>
+            </div>
+            {% endif %}
+
+            {% if incident.latitude and incident.longitude %}
+            <div class="info-row">
+                <span class="info-label">Coordinates:</span>
+                <span class="info-value">
+                    {{ incident.latitude|round(4) }}, {{ incident.longitude|round(4) }}
+                    <button class="btn-small" onclick="openInMaps()">🗺️ Open Map</button>
+                </span>
+            </div>
+            {% endif %}
+        </div>
+
+        <div class="action-buttons">
+            <a href="{{ url_for('responder_dashboard') }}" class="btn">← Back</a>
+            {% set user_assignment = [] %}
+            {% for a in incident.assignments %}
+            {% if a.responder_id == user.id %}
+            {% set _ = user_assignment.append(a) %}
+            {% endif %}
+            {% endfor %}
+
+            {% if user_assignment %}
+            {% set assignment = user_assignment[0] %}
+            <div class="mission-status-logic">
+                <p class="status-indicator">Operational Status: <strong>{{ assignment.status|upper }}</strong></p>
+                <div class="status-stepper-buttons">
+                    {% if assignment.status == "assigned" %}
+                    <button class="btn btn-primary" onclick="updateStatus({{ assignment.id }}, 'accepted')">✅ Accept
+                        Incident</button>
+                    {% endif %}
+
+                    {% if assignment.status in ["assigned", "accepted"] %}
+                    <button class="btn btn-info" onclick="updateStatus({{ assignment.id }}, 'enroute')">🚗 Mark En
+                        Route</button>
+                    {% endif %}
+
+                    {% if assignment.status in ["assigned", "accepted", "enroute"] %}
+                    <button class="btn btn-warning" onclick="updateStatus({{ assignment.id }}, 'onscene')">📍 On
+                        Scene</button>
+                    {% endif %}
+
+                    <button class="btn btn-success" onclick="updateStatus({{ assignment.id }}, 'completed')">🏁 Complete
+                        Mission</button>
+                </div>
+            </div>
+            {% else %}
+            <button class="btn btn-primary" disabled>Not Assigned to You</button>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<script>
+    function updateStatus(assignmentId, status) {
+        if (!confirm(`Mark as ${status}?`)) return;
+
+        const btn = event.currentTarget;
+        const originalText = btn.innerHTML;
+        btn.innerHTML = 'Updating...';
+        btn.disabled = true;
+
+        fetch(`/responder/assignment/${assignmentId}/update`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({ status: status })
+        })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    location.reload();
+                } else {
+                    alert('Error: ' + (data.error || 'Request failed'));
+                    btn.innerHTML = originalText;
+                    btn.disabled = false;
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                alert('Connection error');
+                btn.innerHTML = originalText;
+                btn.disabled = false;
+            });
+    }
+
+    function openInMaps() {
+        const latVal = {{ (incident.latitude or 0)| tojson
+    }};
+    const lngVal = {{ (incident.longitude or 0)| tojson }};
+    if (latVal && lngVal) {
+        window.open(`https://www.openstreetmap.org/?mlat=${latVal}&mlon=${lngVal}#map=15/${latVal}/${lngVal}`, '_blank');
+    }
+    }
+</script>
+
+<style>
+    .incident-details {
+        max-width: 800px;
+        margin: 30px auto;
+        padding: 0 20px;
+    }
+
+    .incident-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 20px;
+    }
+
+    .status-badge {
+        padding: 5px 15px;
+        border-radius: 20px;
+        font-weight: bold;
+        font-size: 14px;
+    }
+
+    .status-dispatched {
+        background: #eef2ff;
+        color: #4338ca;
+    }
+
+    .status-resolved {
+        background: #ecfdf5;
+        color: #065f46;
+    }
+
+    .severity-banner {
+        padding: 10px 20px;
+        border-radius: 8px;
+        margin-bottom: 20px;
+        font-weight: 800;
+        text-align: center;
+    }
+
+    .severity-critical {
+        background: #fee2e2;
+        color: #991b1b;
+    }
+
+    .severity-high {
+        background: #ffedd5;
+        color: #9a3412;
+    }
+
+    .incident-card {
+        background: white;
+        padding: 30px;
+        border-radius: 16px;
+        box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+    }
+
+    .info-row {
+        display: flex;
+        margin-bottom: 15px;
+    }
+
+    .info-label {
+        width: 120px;
+        font-weight: 700;
+        color: #64748b;
+    }
+
+    .info-value {
+        flex: 1;
+        color: #1e293b;
+    }
+
+    .description {
+        line-height: 1.6;
+    }
+
+    .action-buttons {
+        margin-top: 30px;
+        pt: 20px;
+        border-top: 1px solid #f1f5f9;
+        display: flex;
+        flex-direction: column;
+        gap: 20px;
+    }
+
+    .status-stepper-buttons {
+        display: flex;
+        gap: 10px;
+        flex-wrap: wrap;
+    }
+
+    .btn {
+        padding: 12px 20px;
+        border-radius: 8px;
+        font-weight: 600;
+        text-decoration: none;
+        border: none;
+        cursor: pointer;
+        transition: all 0.2s;
+    }
+
+    .btn-primary {
+        background: #2563eb;
+        color: white;
+    }
+
+    .btn-info {
+        background: #0ea5e9;
+        color: white;
+    }
+
+    .btn-warning {
+        background: #f59e0b;
+        color: white;
+    }
+
+    .btn-success {
+        background: #10b981;
+        color: white;
+    }
+
+    .btn:hover {
+        opacity: 0.9;
+        transform: translateY(-1px);
+    }
+
+    .status-indicator {
+        font-size: 14px;
+        color: #64748b;
+        margin-bottom: 10px;
+    }
+</style>
+{% endblock %}

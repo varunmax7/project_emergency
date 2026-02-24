@@ -1,0 +1,395 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="helper-dashboard">
+    <div class="welcome-card">
+        <h2>Community Helper Dashboard</h2>
+        <p>Welcome, {{ session.user_name }}! Thank you for being a verified helper.</p>
+    </div>
+
+    <!-- Pending Requests -->
+    {% if pending %}
+    <div class="requests-section urgent">
+        <h3>🚨 Pending Help Requests</h3>
+        <div class="requests-list">
+            {% for req in pending %}
+            <div class="request-card" data-request-id="{{ req.id }}">
+                <div class="request-header">
+                    <span class="incident-type">
+                        {% if req.incident.incident_type == 'Fire' %}🔥
+                        {% elif req.incident.incident_type == 'Medical' %}🚑
+                        {% elif req.incident.incident_type == 'Crime' %}👮
+                        {% elif req.incident.incident_type == 'Accident' %}🚗
+                        {% endif %}
+                        {{ req.incident.incident_type }} Emergency
+                    </span>
+                    <span class="urgency-badge">URGENT</span>
+                </div>
+
+                <div class="request-body">
+                    <p class="incident-description">{{ req.incident.description[:150] }}...</p>
+
+                    <div class="request-meta">
+                        <div class="meta-item">
+                            <span class="meta-label">⏰ Reported:</span>
+                            <span class="meta-value">{{ req.incident.created_at.strftime('%H:%M %d/%m') }}</span>
+                        </div>
+                    </div>
+
+                    <div class="request-actions">
+                        <button class="btn btn-success" onclick="respondToRequest('{{ req.id }}', 'accept')">
+                            ✅ Accept & Help
+                        </button>
+                        <button class="btn btn-secondary" onclick="respondToRequest('{{ req.id }}', 'decline')">
+                            ❌ Decline
+                        </button>
+                        <a href="{{ url_for('helper_view_incident', incident_id=req.incident.id) }}"
+                            class="btn-link">View Details →</a>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Active Helping Tasks -->
+    {% if active %}
+    <div class="tasks-section">
+        <h3>🆘 You Are Helping</h3>
+        <div class="tasks-list">
+            {% for task in active %}
+            <div class="task-card">
+                <div class="task-header">
+                    <span class="incident-type">
+                        {% if task.incident.incident_type == 'Fire' %}🔥
+                        {% elif task.incident.incident_type == 'Medical' %}🚑
+                        {% elif task.incident.incident_type == 'Crime' %}👮
+                        {% elif task.incident.incident_type == 'Accident' %}🚗
+                        {% endif %}
+                        {{ task.incident.incident_type }}
+                    </span>
+                    <span class="status-badge status-{{ task.status }}">{{ task.status|upper }}</span>
+                </div>
+
+                <div class="task-body">
+                    <p class="incident-description">{{ task.incident.description[:100] }}...</p>
+
+                    <div class="task-location">
+                        <strong>📍 Location:</strong>
+                        {% if task.incident.latitude and task.incident.longitude %}
+                        <button class="btn-link"
+                            onclick="openMap('{{ task.incident.latitude }}', '{{ task.incident.longitude }}')">
+                            Open Map
+                        </button>
+                        {% endif %}
+                    </div>
+
+                    <div class="task-actions">
+                        <button class="btn btn-primary" onclick="completeHelp('{{ task.id }}')">
+                            ✅ Mark as Completed
+                        </button>
+                        <a href="{{ url_for('helper_view_incident', incident_id=task.incident.id) }}"
+                            class="btn-link">View Details →</a>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Completed Tasks -->
+    {% if completed %}
+    <div class="completed-section">
+        <h3>✅ Completed Help</h3>
+        <div class="completed-list">
+            {% for task in completed %}
+            <div class="completed-item">
+                <span class="incident-type">
+                    {% if task.incident.incident_type == 'Fire' %}🔥
+                    {% elif task.incident.incident_type == 'Medical' %}🚑
+                    {% elif task.incident.incident_type == 'Crime' %}👮
+                    {% elif task.incident.incident_type == 'Accident' %}🚗
+                    {% endif %}
+                </span>
+                <span class="incident-info">
+                    <strong>{{ task.incident.incident_type }}</strong>
+                    <small>{{ task.completed_at.strftime('%d/%m/%Y') }}</small>
+                </span>
+                <span class="completion-badge">✅ Helped</span>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- No Tasks -->
+    {% if not pending and not active and not completed %}
+    <div class="empty-state">
+        <p>📭 No help requests at the moment</p>
+        <p>You'll be notified when someone needs help nearby.</p>
+        <div class="helper-status">
+            <p>Your status: <strong class="available">Available to help</strong></p>
+            <p class="note">Make sure location is enabled to receive nearby requests.</p>
+        </div>
+    </div>
+    {% endif %}
+</div>
+
+<script>
+    function respondToRequest(assignmentId, action) {
+        if (action === 'accept' && !confirm('Accept this help request? You will be sharing your live location.')) {
+            return;
+        }
+        if (action === 'decline' && !confirm('Decline this help request?')) {
+            return;
+        }
+
+        fetch(`/helper/assignment/${assignmentId}/respond`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({ action: action })
+        })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    location.reload();
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                alert('Failed to respond. Please try again.');
+            });
+    }
+
+    function completeHelp(assignmentId) {
+        if (!confirm('Mark this help as completed?')) return;
+
+        fetch(`/helper/assignment/${assignmentId}/complete`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            }
+        })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    location.reload();
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                alert('Failed to complete. Please try again.');
+            });
+    }
+
+    function openMap(lat, lng) {
+        window.open(`https://www.openstreetmap.org/?mlat=${lat}&mlon=${lng}#map=15/${lat}/${lng}`, '_blank');
+    }
+
+    // Update location every 30 seconds if helping
+    const isActiveHelping = {{ 'true' if active else 'false' }};
+    if (isActiveHelping) {
+        setInterval(function () {
+            if (navigator.geolocation) {
+                navigator.geolocation.getCurrentPosition(function (position) {
+                    fetch('/helper/update-location', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                        },
+                        body: JSON.stringify({
+                            latitude: position.coords.latitude,
+                            longitude: position.coords.longitude
+                        })
+                    });
+                });
+            }
+        }, 30000);
+    }
+</script>
+
+<style>
+    .helper-dashboard {
+        padding: 20px 0;
+    }
+
+    .requests-section.urgent {
+        margin: 30px 0;
+    }
+
+    .requests-section h3 {
+        font-size: 18px;
+        margin-bottom: 15px;
+        color: #d32f2f;
+    }
+
+    .request-card {
+        background: #fff3cd;
+        border: 2px solid #ffc107;
+        border-radius: 4px;
+        padding: 15px;
+        margin-bottom: 15px;
+    }
+
+    .request-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 10px;
+    }
+
+    .urgency-badge {
+        background: #d32f2f;
+        color: white;
+        padding: 4px 10px;
+        border-radius: 20px;
+        font-size: 11px;
+        font-weight: bold;
+        animation: pulse 2s infinite;
+    }
+
+    @keyframes pulse {
+        0% {
+            opacity: 1;
+        }
+
+        50% {
+            opacity: 0.7;
+        }
+
+        100% {
+            opacity: 1;
+        }
+    }
+
+    .incident-description {
+        color: #856404;
+        font-size: 14px;
+        margin-bottom: 10px;
+    }
+
+    .request-meta {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+        gap: 10px;
+        margin-bottom: 15px;
+        font-size: 13px;
+    }
+
+    .request-actions {
+        display: flex;
+        gap: 10px;
+        flex-wrap: wrap;
+        align-items: center;
+    }
+
+    .btn-success {
+        background: #28a745;
+        color: white;
+        border: 1px solid #218838;
+        padding: 8px 15px;
+        border-radius: 4px;
+    }
+
+    .btn-success:hover {
+        background: #218838;
+    }
+
+    .btn-secondary {
+        background: #6c757d;
+        color: white;
+        border: 1px solid #5a6268;
+        padding: 8px 15px;
+        border-radius: 4px;
+    }
+
+    .btn-secondary:hover {
+        background: #5a6268;
+    }
+
+    .btn-link {
+        color: #d32f2f;
+        text-decoration: none;
+        font-size: 13px;
+    }
+
+    .btn-link:hover {
+        text-decoration: underline;
+    }
+
+    .tasks-section {
+        margin: 30px 0;
+    }
+
+    .task-card {
+        background: white;
+        border: 1px solid #ddd;
+        border-radius: 4px;
+        padding: 15px;
+        margin-bottom: 10px;
+        border-left: 4px solid #17a2b8;
+    }
+
+    .task-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 10px;
+    }
+
+    .task-location {
+        margin: 10px 0;
+        font-size: 13px;
+    }
+
+    .task-actions {
+        margin-top: 10px;
+    }
+
+    .helper-status {
+        background: #d4edda;
+        border: 1px solid #c3e6cb;
+        padding: 15px;
+        border-radius: 4px;
+        margin-top: 20px;
+    }
+
+    .helper-status .available {
+        color: #28a745;
+        font-weight: bold;
+    }
+
+    .helper-status .note {
+        color: #666;
+        font-size: 12px;
+        margin-top: 5px;
+    }
+
+    .completed-list {
+        background: white;
+        border: 1px solid #ddd;
+        border-radius: 4px;
+        overflow: hidden;
+    }
+
+    .completed-item {
+        display: flex;
+        align-items: center;
+        gap: 15px;
+        padding: 12px 15px;
+        border-bottom: 1px solid #eee;
+    }
+
+    .completion-badge {
+        background: #28a745;
+        color: white;
+        padding: 4px 10px;
+        border-radius: 20px;
+        font-size: 11px;
+    }
+</style>
+{% endblock %}

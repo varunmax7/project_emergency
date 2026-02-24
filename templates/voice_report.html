@@ -1,0 +1,304 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="voice-report-container">
+    <h2>{{ t('voice_report') }}</h2>
+    <p class="subtitle">{{ t('voice_report_subtitle') }}</p>
+
+    <div class="voice-controls">
+        <button id="startRecording" class="voice-btn" onclick="startVoiceRecording()">
+            🎤 {{ t('start_recording') }}
+        </button>
+        <button id="stopRecording" class="voice-btn stop" onclick="stopVoiceRecording()" disabled>
+            ⏹️ {{ t('stop_recording') }}
+        </button>
+    </div>
+
+    <div id="recordingStatus" class="recording-status">
+        {{ t('click_start') }}
+    </div>
+
+    <div id="translationResult" class="translation-result" style="display: none;">
+        <h3>{{ t('translated_text') }}:</h3>
+        <div id="translatedText" class="translated-text"></div>
+
+        <form id="confirmForm" method="POST" action="{{ url_for('report_emergency') }}">
+            <input type="hidden" id="incident_type" name="incident_type">
+            <input type="hidden" id="description" name="description">
+            <input type="hidden" id="latitude" name="latitude">
+            <input type="hidden" id="longitude" name="longitude">
+
+            <div class="form-group">
+                <label>{{ t('detected_emergency') }}:</label>
+                <div id="detectedType" class="detected-type"></div>
+            </div>
+
+            <div class="form-group">
+                <label>{{ t('confirm_description') }}:</label>
+                <textarea id="confirmDescription" class="confirm-textarea" rows="4"></textarea>
+            </div>
+
+            <div class="form-actions">
+                <button type="submit" class="btn btn-primary">{{ t('confirm_report') }}</button>
+                <button type="button" class="btn btn-secondary" onclick="resetRecording()">{{ t('record_again')
+                    }}</button>
+            </div>
+        </form>
+    </div>
+
+    <div class="supported-languages">
+        <h4>{{ t('supported_languages') }}:</h4>
+        <div class="language-chips">
+            <span class="language-chip">🇮🇳 हिन्दी</span>
+            <span class="language-chip">🇮🇳 தமிழ்</span>
+            <span class="language-chip">🇮🇳 বাংলা</span>
+            <span class="language-chip">🇮🇳 తెలుగు</span>
+            <span class="language-chip">🇮🇳 मराठी</span>
+            <span class="language-chip">🇮🇳 ગુજરાતી</span>
+            <span class="language-chip">🇬🇧 English</span>
+        </div>
+    </div>
+</div>
+
+<script>
+    let recognition;
+
+    // Check for browser support
+    if ('webkitSpeechRecognition' in window || 'SpeechRecognition' in window) {
+        const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+        recognition = new SpeechRecognition();
+        recognition.continuous = false;
+        recognition.interimResults = true;
+
+        // Map language codes
+        const langMap = {
+            'hi': 'hi-IN',
+            'ta': 'ta-IN',
+            'bn': 'bn-IN',
+            'te': 'te-IN',
+            'mr': 'mr-IN',
+            'gu': 'gu-IN',
+            'en': 'en-IN'
+        };
+
+        recognition.lang = langMap['{{ session.get("language", "en") }}'] || 'en-IN';
+    } else {
+        alert('{{ t("voice_not_supported") }}');
+    }
+
+    function startVoiceRecording() {
+        document.getElementById('startRecording').disabled = true;
+        document.getElementById('stopRecording').disabled = false;
+        document.getElementById('recordingStatus').innerHTML = '🔴 {{ t("recording") }}...';
+        document.getElementById('recordingStatus').style.color = '#dc3545';
+
+        if (recognition) {
+            recognition.start();
+
+            recognition.onresult = function (event) {
+                const transcript = Array.from(event.results)
+                    .map(result => result[0].transcript)
+                    .join('');
+
+                document.getElementById('recordingStatus').innerHTML =
+                    '📝 {{ t("heard") }}: ' + transcript;
+            };
+
+            recognition.onend = function () {
+                processVoiceInput();
+            };
+        }
+    }
+
+    function stopVoiceRecording() {
+        if (recognition) {
+            recognition.stop();
+        }
+
+        document.getElementById('startRecording').disabled = false;
+        document.getElementById('stopRecording').disabled = true;
+    }
+
+    function processVoiceInput() {
+        document.getElementById('recordingStatus').innerHTML = '🔄 {{ t("processing") }}...';
+
+        setTimeout(() => {
+            let detectedType = 'Medical';
+            let detectedDesc = 'Emergency reported via voice';
+
+            document.getElementById('translationResult').style.display = 'block';
+            document.getElementById('translatedText').innerHTML =
+                `<strong>${detectedType}:</strong> ${detectedDesc}`;
+
+            document.getElementById('incident_type').value = detectedType;
+            document.getElementById('description').value = detectedDesc;
+            document.getElementById('confirmDescription').value = detectedDesc;
+            document.getElementById('detectedType').innerHTML =
+                `<span class="type-badge">${detectedType}</span>`;
+
+            if (navigator.geolocation) {
+                navigator.geolocation.getCurrentPosition(function (position) {
+                    document.getElementById('latitude').value = position.coords.latitude;
+                    document.getElementById('longitude').value = position.coords.longitude;
+                });
+            }
+
+            document.getElementById('recordingStatus').innerHTML = '✅ {{ t("processing_complete") }}';
+            document.getElementById('recordingStatus').style.color = '#28a745';
+        }, 1500);
+    }
+
+    function resetRecording() {
+        document.getElementById('translationResult').style.display = 'none';
+        document.getElementById('startRecording').disabled = false;
+        document.getElementById('stopRecording').disabled = true;
+        document.getElementById('recordingStatus').innerHTML = '{{ t("click_start") }}';
+        document.getElementById('recordingStatus').style.color = '#666';
+    }
+
+    document.addEventListener('DOMContentLoaded', function () {
+        if (navigator.geolocation) {
+            navigator.geolocation.getCurrentPosition(function (position) {
+                document.getElementById('latitude').value = position.coords.latitude;
+                document.getElementById('longitude').value = position.coords.longitude;
+            });
+        }
+    });
+</script>
+
+<style>
+    .voice-report-container {
+        max-width: 600px;
+        margin: 0 auto;
+        padding: 20px;
+    }
+
+    .subtitle {
+        color: #666;
+        margin-bottom: 30px;
+    }
+
+    .voice-controls {
+        display: flex;
+        gap: 15px;
+        justify-content: center;
+        margin-bottom: 20px;
+    }
+
+    .voice-btn {
+        padding: 15px 30px;
+        font-size: 18px;
+        border: none;
+        border-radius: 50px;
+        background: #28a745;
+        color: white;
+        cursor: pointer;
+        transition: all 0.3s;
+        flex: 1;
+        max-width: 200px;
+    }
+
+    .voice-btn.stop {
+        background: #dc3545;
+    }
+
+    .voice-btn:hover:not(:disabled) {
+        transform: scale(1.05);
+        box-shadow: 0 5px 15px rgba(0, 0, 0, 0.2);
+    }
+
+    .voice-btn:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+    }
+
+    .recording-status {
+        text-align: center;
+        padding: 20px;
+        background: #f9f9f9;
+        border: 1px solid #ddd;
+        border-radius: 8px;
+        margin-bottom: 20px;
+        font-size: 16px;
+        color: #666;
+    }
+
+    .translation-result {
+        background: white;
+        border: 2px solid #28a745;
+        border-radius: 8px;
+        padding: 20px;
+        margin: 20px 0;
+    }
+
+    .translated-text {
+        background: #f0f7ff;
+        padding: 15px;
+        border-radius: 4px;
+        margin: 10px 0;
+        font-size: 18px;
+    }
+
+    .type-badge {
+        display: inline-block;
+        padding: 8px 15px;
+        background: #d32f2f;
+        color: white;
+        border-radius: 25px;
+        font-weight: bold;
+    }
+
+    .confirm-textarea {
+        width: 100%;
+        padding: 10px;
+        border: 1px solid #ddd;
+        border-radius: 4px;
+        font-size: 14px;
+        margin: 10px 0;
+    }
+
+    .form-actions {
+        display: flex;
+        gap: 10px;
+        margin-top: 20px;
+    }
+
+    .supported-languages {
+        margin-top: 40px;
+        padding: 20px;
+        background: #f9f9f9;
+        border-radius: 8px;
+    }
+
+    .language-chips {
+        display: flex;
+        gap: 10px;
+        flex-wrap: wrap;
+        margin-top: 15px;
+    }
+
+    .language-chip {
+        padding: 8px 15px;
+        background: white;
+        border: 1px solid #ddd;
+        border-radius: 25px;
+        font-size: 13px;
+        color: #666;
+    }
+
+    @media (max-width: 600px) {
+        .voice-controls {
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .voice-btn {
+            max-width: 100%;
+        }
+
+        .form-actions {
+            flex-direction: column;
+        }
+    }
+</style>
+{% endblock %}

@@ -1,0 +1,355 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="incident-details">
+    <div class="incident-header">
+        <h2>Incident #{{ incident.id }}</h2>
+        <span class="status-badge status-{{ incident.status }}">
+            {{ incident.status|upper }}
+        </span>
+    </div>
+
+    <div class="severity-banner severity-{{ incident.severity }}">
+        {% if incident.severity == 'critical' %}🔴 CRITICAL
+        {% elif incident.severity == 'high' %}🟠 HIGH
+        {% elif incident.severity == 'medium' %}🟡 MEDIUM
+        {% else %}🟢 LOW
+        {% endif %} PRIORITY
+    </div>
+
+    <div class="incident-card">
+        <div class="incident-info">
+            <div class="info-row">
+                <span class="info-label">Type:</span>
+                <span class="info-value">
+                    {% if incident.incident_type == 'Fire' %}🔥
+                    {% elif incident.incident_type == 'Medical' %}🚑
+                    {% elif incident.incident_type == 'Crime' %}👮
+                    {% elif incident.incident_type == 'Accident' %}🚗
+                    {% endif %}
+                    {{ incident.incident_type }}
+                </span>
+            </div>
+
+            <div class="info-row">
+                <span class="info-label">Reported:</span>
+                <span class="info-value">{{ incident.created_at.strftime('%Y-%m-%d %H:%M') }}</span>
+            </div>
+
+            <div class="info-row">
+                <span class="info-label">Description:</span>
+                <span class="info-value description">{{ incident.description }}</span>
+            </div>
+
+            {% if incident.location_address %}
+            <div class="info-row">
+                <span class="info-label">Address:</span>
+                <span class="info-value">{{ incident.location_address }}</span>
+            </div>
+            {% endif %}
+
+            {% if incident.latitude and incident.longitude %}
+            <div class="info-row">
+                <span class="info-label">Coordinates:</span>
+                <span class="info-value">
+                    {{ incident.latitude|round(6) }}, {{ incident.longitude|round(6) }}
+                    <button class="btn-small" onclick="openMap({{ incident.latitude }}, {{ incident.longitude }})">
+                        🗺️ Open Map
+                    </button>
+                </span>
+            </div>
+            {% endif %}
+        </div>
+
+        <!-- Your Assignment Status -->
+        <div class="assignment-status">
+            <h3>Your Response Status</h3>
+            <div class="status-timeline">
+                <div class="timeline-item {% if assignment.status != 'assigned' %}completed{% endif %}">
+                    <span class="timeline-dot"></span>
+                    <div class="timeline-content">
+                        <h4>Accepted</h4>
+                        <p>{% if assignment.responded_at %}{{ assignment.responded_at.strftime('%H:%M') }}{% else
+                            %}Pending{% endif %}</p>
+                    </div>
+                </div>
+
+                <div
+                    class="timeline-item {% if assignment.status in ['enroute', 'onscene', 'completed'] %}completed{% endif %}">
+                    <span class="timeline-dot"></span>
+                    <div class="timeline-content">
+                        <h4>En Route</h4>
+                        <p>{% if assignment.status in ['enroute', 'onscene', 'completed'] %}En Route{% else %}Pending{%
+                            endif %}</p>
+                    </div>
+                </div>
+
+                <div class="timeline-item {% if assignment.status in ['onscene', 'completed'] %}completed{% endif %}">
+                    <span class="timeline-dot"></span>
+                    <div class="timeline-content">
+                        <h4>On Scene</h4>
+                        <p>{% if assignment.arrived_at %}{{ assignment.arrived_at.strftime('%H:%M') }}{% else
+                            %}Pending{% endif %}</p>
+                    </div>
+                </div>
+
+                <div class="timeline-item {% if assignment.status == 'completed' %}completed{% endif %}">
+                    <span class="timeline-dot"></span>
+                    <div class="timeline-content">
+                        <h4>Completed</h4>
+                        <p>{% if assignment.completed_at %}{{ assignment.completed_at.strftime('%H:%M') }}{% else
+                            %}Pending{% endif %}</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Quick Status Update -->
+            <div class="quick-update">
+                <h4>Update Status</h4>
+                <div class="status-buttons">
+                    {% if assignment.status == 'assigned' %}
+                    <button class="status-btn accept" onclick="updateStatus('accepted')">✅ Accept</button>
+                    {% endif %}
+
+                    {% if assignment.status in ['assigned', 'accepted'] %}
+                    <button class="status-btn enroute" onclick="updateStatus('enroute')">🚗 En Route</button>
+                    {% endif %}
+
+                    {% if assignment.status in ['assigned', 'accepted', 'enroute'] %}
+                    <button class="status-btn onscene" onclick="updateStatus('onscene')">📍 On Scene</button>
+                    {% endif %}
+
+                    {% if assignment.status in ['assigned', 'accepted', 'enroute', 'onscene'] %}
+                    <button class="status-btn complete" onclick="updateStatus('completed')">✅ Complete</button>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        <!-- Other Assigned Responders -->
+        {% if all_assignments|length > 1 %}
+        <div class="other-responders">
+            <h3>Other Assigned Responders</h3>
+            <div class="responder-list">
+                {% for a in all_assignments if a.responder_id != assignment.responder_id %}
+                <div class="responder-item">
+                    <span class="responder-icon">
+                        {% if a.responder.responder_type == 'ambulance' %}🚑
+                        {% elif a.responder.responder_type == 'police' %}👮
+                        {% elif a.responder.responder_type == 'fire' %}🚒
+                        {% endif %}
+                    </span>
+                    <span class="responder-name">{{ a.responder.name }}</span>
+                    <span class="responder-status">{{ a.status|title }}</span>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+        {% endif %}
+
+        <div class="action-buttons">
+            <a href="{{ url_for('responder_assignments') }}" class="btn">← Back to Assignments</a>
+        </div>
+    </div>
+</div>
+
+<script>
+    function updateStatus(status) {
+        if (!confirm(`Mark as ${status}?`)) return;
+
+        fetch('/responder/assignment/{{ assignment.id }}/update', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({ status: status })
+        })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    location.reload();
+                } else {
+                    alert('Error: ' + data.error);
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                alert('Failed to update status');
+            });
+    }
+
+    function openMap(lat, lng) {
+        window.open(`https://www.openstreetmap.org/?mlat=${lat}&mlon=${lng}#map=15/${lat}/${lng}`, '_blank');
+    }
+</script>
+
+<style>
+    .assignment-status {
+        margin: 25px 0;
+        padding: 20px;
+        background: #f9f9f9;
+        border: 1px solid #ddd;
+        border-radius: 4px;
+    }
+
+    .assignment-status h3 {
+        font-size: 16px;
+        margin-bottom: 15px;
+        color: #333;
+    }
+
+    .status-timeline {
+        display: flex;
+        justify-content: space-between;
+        margin-bottom: 25px;
+        position: relative;
+        padding: 0 10px;
+    }
+
+    .status-timeline:before {
+        content: '';
+        position: absolute;
+        top: 15px;
+        left: 20px;
+        right: 20px;
+        height: 2px;
+        background: #ddd;
+        z-index: 1;
+    }
+
+    .status-timeline .timeline-item {
+        position: relative;
+        z-index: 2;
+        background: #f9f9f9;
+        padding: 0 10px;
+        text-align: center;
+        flex: 1;
+    }
+
+    .status-timeline .timeline-dot {
+        width: 30px;
+        height: 30px;
+        background: #ddd;
+        border-radius: 50%;
+        margin: 0 auto 8px;
+        border: 3px solid white;
+        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+    }
+
+    .status-timeline .timeline-item.completed .timeline-dot {
+        background: #28a745;
+    }
+
+    .status-timeline .timeline-content h4 {
+        font-size: 13px;
+        margin-bottom: 3px;
+    }
+
+    .status-timeline .timeline-content p {
+        font-size: 11px;
+        color: #666;
+    }
+
+    .quick-update {
+        border-top: 1px solid #ddd;
+        padding-top: 15px;
+    }
+
+    .quick-update h4 {
+        font-size: 14px;
+        margin-bottom: 10px;
+        color: #333;
+    }
+
+    .status-buttons {
+        display: flex;
+        gap: 10px;
+        flex-wrap: wrap;
+    }
+
+    .status-btn {
+        padding: 8px 15px;
+        border: 1px solid #ddd;
+        background: white;
+        border-radius: 4px;
+        cursor: pointer;
+        font-size: 13px;
+        transition: all 0.2s;
+        flex: 1;
+        min-width: 100px;
+    }
+
+    .status-btn.accept:hover {
+        background: #28a745;
+        color: white;
+        border-color: #28a745;
+    }
+
+    .status-btn.enroute:hover {
+        background: #17a2b8;
+        color: white;
+        border-color: #17a2b8;
+    }
+
+    .status-btn.onscene:hover {
+        background: #ffc107;
+        color: #333;
+        border-color: #ffc107;
+    }
+
+    .status-btn.complete:hover {
+        background: #007bff;
+        color: white;
+        border-color: #007bff;
+    }
+
+    .other-responders {
+        margin: 25px 0;
+        padding: 15px;
+        background: #f0f7ff;
+        border: 1px solid #b8daff;
+        border-radius: 4px;
+    }
+
+    .other-responders h3 {
+        font-size: 15px;
+        margin-bottom: 12px;
+        color: #004085;
+    }
+
+    .responder-list {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+    }
+
+    .responder-item {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 8px;
+        background: white;
+        border: 1px solid #b8daff;
+        border-radius: 4px;
+    }
+
+    .responder-icon {
+        font-size: 18px;
+        min-width: 30px;
+        text-align: center;
+    }
+
+    .responder-name {
+        flex: 1;
+        font-size: 13px;
+    }
+
+    .responder-status {
+        font-size: 11px;
+        padding: 2px 8px;
+        background: #e2e3e5;
+        border-radius: 3px;
+        color: #383d41;
+    }
+</style>
+{% endblock %}

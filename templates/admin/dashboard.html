@@ -1,0 +1,126 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="admin-dashboard">
+    <div class="dashboard-header">
+        <h2>Admin Dashboard</h2>
+        <p>Welcome back, {{ session.user_name }}!</p>
+    </div>
+
+    <!-- Statistics Cards -->
+    <div class="stats-grid">
+        <div class="stat-card">
+            <div class="stat-icon">👥</div>
+            <div class="stat-details">
+                <h3>{{ total_users }}</h3>
+                <p>Total Users</p>
+            </div>
+        </div>
+
+        <div class="stat-card pending">
+            <div class="stat-icon">⏳</div>
+            <div class="stat-details">
+                <h3>{{ pending_users }}</h3>
+                <p>Pending Verification</p>
+            </div>
+        </div>
+
+        <div class="stat-card verified">
+            <div class="stat-icon">✅</div>
+            <div class="stat-details">
+                <h3>{{ verified_users }}</h3>
+                <p>Verified Citizens</p>
+            </div>
+        </div>
+
+        <div class="stat-card responder">
+            <div class="stat-icon">🚑</div>
+            <div class="stat-details">
+                <h3>{{ total_responders }}</h3>
+                <p>Responders</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Quick Actions -->
+    <div class="quick-actions-section">
+        <h3>Quick Actions</h3>
+        <div class="action-buttons">
+            <a href="{{ url_for('pending_users') }}" class="action-btn primary">
+                ⏳ Review Pending ({{ pending_users }})
+            </a>
+            <a href="{{ url_for('all_users') }}" class="action-btn">
+                👥 View All Users
+            </a>
+        </div>
+    </div>
+
+    <!-- Recent Pending Registrations -->
+    {% if recent_pending %}
+    <div class="recent-section">
+        <h3>Recent Pending Registrations</h3>
+        <div class="table-responsive">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Name</th>
+                        <th>Email</th>
+                        <th>Phone</th>
+                        <th>Registered</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for user in recent_pending %}
+                    <tr>
+                        <td>{{ user.name }}</td>
+                        <td>{{ user.email }}</td>
+                        <td>{{ user.phone }}</td>
+                        <td>{{ user.created_at.strftime('%Y-%m-%d') }}</td>
+                        <td>
+                            <a href="{{ url_for('approve_user', user_id=user.id) }}" class="btn-small approve"
+                                onclick="return confirm('Approve this user?')">Approve</a>
+                            <a href="{{ url_for('reject_user', user_id=user.id) }}" class="btn-small reject"
+                                onclick="return confirm('Reject and remove this user?')">Reject</a>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% if pending_users > 5 %}
+        <div class="view-all">
+            <a href="{{ url_for('pending_users') }}">View all pending →</a>
+        </div>
+        {% endif %}
+    </div>
+    {% endif %}
+
+    <!-- Admin Navigation -->
+    <div class="admin-nav">
+        <h3>Management</h3>
+        <div class="nav-grid">
+            <a href="{{ url_for('pending_users') }}" class="nav-card">
+                <span class="nav-icon">⏳</span>
+                <span class="nav-title">Pending Verifications</span>
+                <span class="nav-count">{{ pending_users }}</span>
+            </a>
+            <a href="{{ url_for('all_users') }}" class="nav-card">
+                <span class="nav-icon">👥</span>
+                <span class="nav-title">All Users</span>
+                <span class="nav-count">{{ total_users }}</span>
+            </a>
+            <a href="#" class="nav-card">
+                <span class="nav-icon">🚨</span>
+                <span class="nav-title">Incidents</span>
+                <span class="nav-count">0</span>
+            </a>
+            <a href="#" class="nav-card">
+                <span class="nav-icon">📊</span>
+                <span class="nav-title">Reports</span>
+                <span class="nav-count"></span>
+            </a>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,353 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="responder-dashboard">
+    <div class="welcome-card">
+        <h2>My Assignments</h2>
+        <p>Manage your assigned incidents</p>
+    </div>
+
+    <!-- Active Assignments -->
+    <div class="assignments-section">
+        <h3>Active Assignments</h3>
+
+        {% if active %}
+        <div class="assignments-list">
+            {% for assignment in active %}
+            <div class="assignment-card" data-assignment-id="{{ assignment.id }}">
+                <div class="assignment-header">
+                    <span class="incident-type">
+                        {% if assignment.incident.incident_type == 'Fire' %}🔥
+                        {% elif assignment.incident.incident_type == 'Medical' %}🚑
+                        {% elif assignment.incident.incident_type == 'Crime' %}👮
+                        {% elif assignment.incident.incident_type == 'Accident' %}🚗
+                        {% endif %}
+                        {{ assignment.incident.incident_type }}
+                    </span>
+                    <span class="severity-badge severity-{{ assignment.incident.severity }}">
+                        {{ assignment.incident.severity|upper }}
+                    </span>
+                </div>
+
+                <div class="assignment-body">
+                    <p class="incident-description">{{ assignment.incident.description[:150] }}...</p>
+
+                    <div class="assignment-meta">
+                        <div class="meta-item">
+                            <span class="meta-label">Reported:</span>
+                            <span class="meta-value">{{ assignment.incident.created_at.strftime('%H:%M %d/%m') }}</span>
+                        </div>
+                        <div class="meta-item">
+                            <span class="meta-label">Location:</span>
+                            <span class="meta-value">
+                                {% if assignment.incident.latitude and assignment.incident.longitude %}
+                                <a href="#"
+                                    onclick="openMap({{ assignment.incident.latitude }}, {{ assignment.incident.longitude }})">
+                                    View on Map
+                                </a>
+                                {% endif %}
+                            </span>
+                        </div>
+                    </div>
+
+                    <!-- Status Update Buttons -->
+                    <div class="status-update">
+                        <h4>Update Status</h4>
+                        <div class="status-buttons">
+                            {% if assignment.status == 'assigned' %}
+                            <button class="status-btn accept" onclick="updateStatus({{ assignment.id }}, 'accepted')">
+                                ✅ Accept
+                            </button>
+                            {% endif %}
+
+                            {% if assignment.status in ['assigned', 'accepted'] %}
+                            <button class="status-btn enroute" onclick="updateStatus({{ assignment.id }}, 'enroute')">
+                                🚗 En Route
+                            </button>
+                            {% endif %}
+
+                            {% if assignment.status in ['assigned', 'accepted', 'enroute'] %}
+                            <button class="status-btn onscene" onclick="updateStatus({{ assignment.id }}, 'onscene')">
+                                📍 On Scene
+                            </button>
+                            {% endif %}
+
+                            {% if assignment.status in ['assigned', 'accepted', 'enroute', 'onscene'] %}
+                            <button class="status-btn complete"
+                                onclick="updateStatus({{ assignment.id }}, 'completed')">
+                                ✅ Complete
+                            </button>
+                            {% endif %}
+                        </div>
+                        <p class="current-status">Current: <strong>{{ assignment.status|title }}</strong></p>
+                    </div>
+                </div>
+
+                <div class="assignment-footer">
+                    <a href="{{ url_for('responder_incident_detail', incident_id=assignment.incident.id) }}"
+                        class="view-details">View Full Details →</a>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <div class="empty-state">
+            <p>No active assignments</p>
+            <p>You'll see assigned incidents here once admin assigns them.</p>
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- Completed Assignments -->
+    {% if completed %}
+    <div class="assignments-section">
+        <h3>Recently Completed</h3>
+        <div class="completed-list">
+            {% for assignment in completed %}
+            <div class="completed-item">
+                <span class="incident-type">
+                    {% if assignment.incident.incident_type == 'Fire' %}🔥
+                    {% elif assignment.incident.incident_type == 'Medical' %}🚑
+                    {% elif assignment.incident.incident_type == 'Crime' %}👮
+                    {% elif assignment.incident.incident_type == 'Accident' %}🚗
+                    {% endif %}
+                </span>
+                <span class="incident-info">
+                    <strong>{{ assignment.incident.incident_type }}</strong>
+                    <small>{{ assignment.completed_at.strftime('%d/%m/%Y') }}</small>
+                </span>
+                <span class="completion-badge">✅ Completed</span>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+</div>
+
+<script>
+    function updateStatus(assignmentId, status) {
+        if (!confirm(`Mark as ${status}?`)) return;
+
+        fetch(`/responder/assignment/${assignmentId}/update`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({ status: status })
+        })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    location.reload();
+                } else {
+                    alert('Error: ' + data.error);
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                alert('Failed to update status');
+            });
+    }
+
+    function openMap(lat, lng) {
+        window.open(`https://www.openstreetmap.org/?mlat=${lat}&mlon=${lng}#map=15/${lat}/${lng}`, '_blank');
+    }
+</script>
+
+<style>
+    .assignments-section {
+        margin: 30px 0;
+    }
+
+    .assignments-section h3 {
+        font-size: 18px;
+        margin-bottom: 15px;
+        color: #333;
+    }
+
+    .assignment-card {
+        background: white;
+        border: 1px solid #ddd;
+        border-radius: 4px;
+        margin-bottom: 20px;
+        overflow: hidden;
+    }
+
+    .assignment-header {
+        background: #f5f5f5;
+        padding: 12px 15px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        border-bottom: 1px solid #ddd;
+    }
+
+    .incident-type {
+        font-weight: bold;
+        font-size: 16px;
+    }
+
+    .assignment-body {
+        padding: 15px;
+    }
+
+    .incident-description {
+        color: #666;
+        font-size: 14px;
+        line-height: 1.6;
+        margin-bottom: 15px;
+    }
+
+    .assignment-meta {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+        gap: 10px;
+        margin-bottom: 20px;
+        padding: 10px;
+        background: #f9f9f9;
+        border-radius: 4px;
+    }
+
+    .meta-item {
+        font-size: 13px;
+    }
+
+    .meta-label {
+        color: #666;
+        margin-right: 5px;
+    }
+
+    .meta-value a {
+        color: #d32f2f;
+        text-decoration: none;
+    }
+
+    .meta-value a:hover {
+        text-decoration: underline;
+    }
+
+    .status-update {
+        border-top: 1px solid #eee;
+        padding-top: 15px;
+    }
+
+    .status-update h4 {
+        font-size: 14px;
+        margin-bottom: 10px;
+        color: #333;
+    }
+
+    .status-buttons {
+        display: flex;
+        gap: 10px;
+        flex-wrap: wrap;
+        margin-bottom: 10px;
+    }
+
+    .status-btn {
+        padding: 8px 15px;
+        border: 1px solid #ddd;
+        background: white;
+        border-radius: 4px;
+        cursor: pointer;
+        font-size: 13px;
+        transition: all 0.2s;
+        flex: 1;
+        min-width: 80px;
+    }
+
+    .status-btn.accept:hover {
+        background: #28a745;
+        color: white;
+        border-color: #28a745;
+    }
+
+    .status-btn.enroute:hover {
+        background: #17a2b8;
+        color: white;
+        border-color: #17a2b8;
+    }
+
+    .status-btn.onscene:hover {
+        background: #ffc107;
+        color: #333;
+        border-color: #ffc107;
+    }
+
+    .status-btn.complete:hover {
+        background: #007bff;
+        color: white;
+        border-color: #007bff;
+    }
+
+    .current-status {
+        font-size: 13px;
+        color: #666;
+    }
+
+    .assignment-footer {
+        padding: 12px 15px;
+        background: #f9f9f9;
+        border-top: 1px solid #ddd;
+        text-align: right;
+    }
+
+    .view-details {
+        color: #d32f2f;
+        text-decoration: none;
+        font-size: 13px;
+    }
+
+    .view-details:hover {
+        text-decoration: underline;
+    }
+
+    .completed-list {
+        background: white;
+        border: 1px solid #ddd;
+        border-radius: 4px;
+        overflow: hidden;
+    }
+
+    .completed-item {
+        display: flex;
+        align-items: center;
+        gap: 15px;
+        padding: 12px 15px;
+        border-bottom: 1px solid #eee;
+    }
+
+    .completed-item:last-child {
+        border-bottom: none;
+    }
+
+    .completed-item .incident-type {
+        font-size: 20px;
+        min-width: 30px;
+    }
+
+    .completed-item .incident-info {
+        flex: 1;
+    }
+
+    .completed-item .incident-info strong {
+        display: block;
+        font-size: 14px;
+        margin-bottom: 3px;
+    }
+
+    .completed-item .incident-info small {
+        font-size: 11px;
+        color: #999;
+    }
+
+    .completion-badge {
+        background: #28a745;
+        color: white;
+        padding: 4px 10px;
+        border-radius: 20px;
+        font-size: 11px;
+        font-weight: bold;
+    }
+</style>
+{% endblock %}

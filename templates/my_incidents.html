@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="incidents-list">
+    <div class="list-header">
+        <h2>{{ t('my_reports') }}</h2>
+        <a href="{{ url_for('report_emergency') }}" class="btn btn-emergency">+ {{ t('new_report') }}</a>
+    </div>
+
+    {% if incidents %}
+    <div class="incidents-grid">
+        {% for incident in incidents %}
+        <div class="incident-item">
+            <div class="incident-type">
+                {% if incident.incident_type == 'Fire' %}🔥
+                {% elif incident.incident_type == 'Medical' %}🚑
+                {% elif incident.incident_type == 'Crime' %}👮
+                {% elif incident.incident_type == 'Accident' %}🚗
+                {% else %}🚨
+                {% endif %}
+            </div>
+            <div class="incident-details">
+                <h3>{{ t(incident.incident_type|lower) if t(incident.incident_type|lower) !=
+                    incident.incident_type|lower else incident.incident_type }} {{ t('emergency') }}</h3>
+                <p class="incident-date">{{ incident.created_at.strftime('%Y-%m-%d %H:%M') }}</p>
+                <p class="incident-desc">{{ incident.description[:100] }}{% if incident.description|length > 100 %}...{%
+                    endif %}</p>
+                <span class="status-badge status-{{ incident.status }}">{{ t(incident.status) }}</span>
+            </div>
+            <div class="incident-actions-row">
+                {% if incident.status in ['dispatched', 'approved'] %}
+                <a href="{{ url_for('track_incident', incident_id=incident.id) }}" class="tracking-badge-mini">
+                    🗺️ {{ t('live') }}
+                </a>
+                {% endif %}
+                <a href="{{ url_for('view_incident', incident_id=incident.id) }}" class="view-link">{{ t('view_details')
+                    }} →</a>
+            </div>
+            <style>
+                .incident-actions-row {
+                    display: flex;
+                    justify-content: space-between;
+                    align-items: center;
+                    margin-top: 15px;
+                    padding-top: 10px;
+                    border-top: 1px solid #f0f0f0;
+                }
+
+                .tracking-badge-mini {
+                    background: #28a745;
+                    color: white;
+                    padding: 4px 10px;
+                    border-radius: 12px;
+                    font-size: 11px;
+                    font-weight: bold;
+                    text-decoration: none;
+                    animation: pulse-live 2s infinite;
+                }
+
+                @keyframes pulse-live {
+                    0% {
+                        opacity: 1;
+                        transform: scale(1);
+                    }
+
+                    50% {
+                        opacity: 0.8;
+                        transform: scale(1.05);
+                    }
+
+                    100% {
+                        opacity: 1;
+                        transform: scale(1);
+                    }
+                }
+            </style>
+
+        </div>
+        {% endfor %}
+    </div>
+    {% else %}
+    <div class="empty-state">
+        <p>📭 {{ t('no_reports_yet') }}</p>
+        <p>{{ t('report_guide') }}</p>
+        <a href="{{ url_for('report_emergency') }}" class="btn btn-emergency">{{ t('report_emergency') }}</a>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

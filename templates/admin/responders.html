@@ -1,0 +1,130 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="admin-section">
+    <div class="section-header">
+        <h2>Responder Management</h2>
+        <a href="{{ url_for('create_responder') }}" class="btn btn-primary">+ Add Responder</a>
+    </div>
+
+    <!-- Statistics Cards -->
+    <div class="stats-grid">
+        <div class="stat-card">
+            <div class="stat-icon">👥</div>
+            <div class="stat-details">
+                <h3>{{ total_responders }}</h3>
+                <p>Total Responders</p>
+            </div>
+        </div>
+
+        <div class="stat-card available">
+            <div class="stat-icon">✅</div>
+            <div class="stat-details">
+                <h3>{{ available_responders }}</h3>
+                <p>Available</p>
+            </div>
+        </div>
+
+        <div class="stat-card busy">
+            <div class="stat-icon">⏳</div>
+            <div class="stat-details">
+                <h3>{{ busy_responders }}</h3>
+                <p>Busy</p>
+            </div>
+        </div>
+
+        <div class="stat-card offline">
+            <div class="stat-icon">⚫</div>
+            <div class="stat-details">
+                <h3>{{ offline_responders }}</h3>
+                <p>Offline</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Type Breakdown -->
+    <div class="type-breakdown">
+        <h3>Responders by Type</h3>
+        <div class="type-cards">
+            <div class="type-card ambulance">
+                <span class="type-icon">🚑</span>
+                <span class="type-label">Ambulance</span>
+                <span class="type-count">{{ ambulance_count }}</span>
+            </div>
+            <div class="type-card police">
+                <span class="type-icon">👮</span>
+                <span class="type-label">Police</span>
+                <span class="type-count">{{ police_count }}</span>
+            </div>
+            <div class="type-card fire">
+                <span class="type-icon">🚒</span>
+                <span class="type-label">Fire</span>
+                <span class="type-count">{{ fire_count }}</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Responders Table -->
+    {% if responders %}
+    <div class="table-responsive">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Type</th>
+                    <th>Name</th>
+                    <th>Phone</th>
+                    <th>Email</th>
+                    <th>Availability</th>
+                    <th>Last Location</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for responder in responders %}
+                <tr>
+                    <td>{{ responder.id }}</td>
+                    <td>
+                        {% if responder.responder_type == 'ambulance' %}🚑
+                        {% elif responder.responder_type == 'police' %}👮
+                        {% elif responder.responder_type == 'fire' %}🚒
+                        {% endif %}
+                        {{ responder.responder_type|title }}
+                    </td>
+                    <td>{{ responder.name }}</td>
+                    <td>{{ responder.phone }}</td>
+                    <td>{{ responder.email }}</td>
+                    <td>
+                        <span class="availability-badge availability-{{ responder.availability }}">
+                            {% if responder.availability == 'available' %}✅ Available
+                            {% elif responder.availability == 'busy' %}⏳ Busy
+                            {% else %}⚫ Offline
+                            {% endif %}
+                        </span>
+                    </td>
+                    <td>
+                        {% if responder.last_location_update %}
+                        {{ responder.last_location_update.strftime('%H:%M') }}
+                        {% else %}
+                        Never
+                        {% endif %}
+                    </td>
+                    <td class="actions">
+                        <a href="{{ url_for('edit_responder', responder_id=responder.id) }}"
+                            class="btn-small edit">Edit</a>
+                        <a href="{{ url_for('delete_responder', responder_id=responder.id) }}" class="btn-small delete"
+                            onclick="return confirm('Delete this responder?')">Delete</a>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="empty-state">
+        <p>📭 No responders added yet</p>
+        <p>Click "Add Responder" to create your first responder account.</p>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

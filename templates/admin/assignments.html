@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="admin-section">
+    <div class="section-header">
+        <h2>Active Assignments</h2>
+        <a href="{{ url_for('admin_dashboard') }}" class="back-link">← Back to Dashboard</a>
+    </div>
+
+    {% if assignments %}
+    <div class="table-responsive">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Incident</th>
+                    <th>Responder</th>
+                    <th>Status</th>
+                    <th>Assigned At</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for assignment in assignments %}
+                <tr>
+                    <td>{{ assignment.id }}</td>
+                    <td>
+                        <a href="{{ url_for('admin_view_incident', incident_id=assignment.incident_id) }}">
+                            #{{ assignment.incident_id }} - {{ assignment.incident.incident_type }}
+                        </a>
+                    </td>
+                    <td>{{ assignment.responder.name }} ({{ assignment.responder.responder_type|title }})</td>
+                    <td>
+                        <span class="status-badge status-{{ assignment.status }}">
+                            {{ assignment.status|upper }}
+                        </span>
+                    </td>
+                    <td>{{ assignment.assigned_at.strftime('%Y-%m-%d %H:%M') }}</td>
+                    <td>
+                        <a href="{{ url_for('admin_view_incident', incident_id=assignment.incident_id) }}"
+                            class="btn-small view">View Incident</a>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="empty-state">
+        <p>📭 No assignments found</p>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

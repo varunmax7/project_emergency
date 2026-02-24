@@ -1,0 +1,561 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="tracking-container">
+    <div class="tracking-header">
+        <div>
+            <h2>🚨 Tracking Incident #{{ incident.id }}</h2>
+            <p class="incident-type">
+                {% if incident.incident_type == 'Fire' %}🔥
+                {% elif incident.incident_type == 'Medical' %}🚑
+                {% elif incident.incident_type == 'Crime' %}👮
+                {% elif incident.incident_type == 'Accident' %}🚗
+                {% endif %}
+                {{ incident.incident_type }} Emergency
+            </p>
+        </div>
+        <div class="header-actions">
+            <div class="incident-status">
+                <span class="status-badge status-{{ incident.status }}">{{ incident.status|upper }}</span>
+            </div>
+            <button class="btn btn-secondary share-btn" onclick="shareTracking()">
+                📱 Share Live Link
+            </button>
+        </div>
+    </div>
+
+    <!-- Map Container -->
+    <div id="map" class="tracking-map"></div>
+
+    <!-- Tracking Info Panel -->
+    <div class="tracking-panel">
+        <!-- Responders Section -->
+        <div class="tracking-section">
+            <h3>🚑 Assigned Responders</h3>
+            {% if assignments %}
+            <div class="responder-list" id="responderList">
+                {% for assignment in assignments %}
+                <div class="responder-card" data-responder-id="{{ assignment.responder.id }}">
+                    <div class="responder-icon">
+                        {% if assignment.responder.responder_type == 'ambulance' %}🚑
+                        {% elif assignment.responder.responder_type == 'police' %}👮
+                        {% elif assignment.responder.responder_type == 'fire' %}🚒
+                        {% endif %}
+                    </div>
+                    <div class="responder-info">
+                        <h4>{{ assignment.responder.name }}</h4>
+                        <p class="responder-type">{{ assignment.responder.responder_type|title }}</p>
+                        <p class="responder-status">Status: <span class="status-{{ assignment.status }}">{{
+                                assignment.status|title }}</span></p>
+                        <p class="responder-eta" id="eta-{{ assignment.responder.id }}">Calculating ETA...</p>
+                        <a href="tel:{{ assignment.responder.phone }}" class="responder-phone">📞 {{
+                            assignment.responder.phone }}</a>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+            {% else %}
+            <p class="no-responders">No responders assigned yet.</p>
+            {% endif %}
+        </div>
+
+        <!-- Helpers Section -->
+        {% if helpers %}
+        <div class="tracking-section">
+            <h3>👥 Community Helpers</h3>
+            <div class="helper-list">
+                {% for helper in helpers %}
+                <div class="helper-card">
+                    <div class="helper-icon">👤</div>
+                    <div class="helper-info">
+                        <h4>{{ helper.helper.name }}</h4>
+                        <p class="helper-status">Status: <span class="status-{{ helper.status }}">{{ helper.status|title
+                                }}</span></p>
+                        <a href="tel:{{ helper.helper.phone }}" class="helper-phone">📞 {{ helper.helper.phone }}</a>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+        {% endif %}
+
+        <!-- Incident Location -->
+        <div class="tracking-section">
+            <h3>📍 Incident Location</h3>
+            <p class="location-address">{{ incident.location_address or 'Location captured' }}</p>
+            {% if incident.latitude and incident.longitude %}
+            <p class="coordinates">Coordinates: {{ incident.latitude|round(4) }}, {{ incident.longitude|round(4) }}</p>
+            {% endif %}
+        </div>
+
+        <!-- Safety Tips -->
+        <div class="safety-tips">
+            <h4>⚠️ While You Wait</h4>
+            <ul>
+                <li>Stay at a safe location</li>
+                <li>Keep the area clear for responders</li>
+                <li>Have your ID and medical info ready</li>
+                <li>Keep emergency contacts nearby</li>
+                <li>Follow instructions from dispatcher</li>
+            </ul>
+        </div>
+    </div>
+</div>
+
+<!-- Leaflet CSS and JS -->
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+<script>
+    let map;
+    let incidentMarker;
+    let responderMarkers = {};
+    let helperMarkers = {};
+    let updateInterval;
+    let notificationShown = {};
+
+    const incidentLat = {{ incident.latitude|default (28.6139) }};
+    const incidentLng = {{ incident.longitude|default (77.2090) }};
+
+    document.addEventListener('DOMContentLoaded', function () {
+        initMap();
+        startTracking();
+
+        // Request notification permission
+        if (Notification.permission === 'default') {
+            Notification.requestPermission();
+        }
+    });
+
+    function initMap() {
+        map = L.map('map').setView([incidentLat, incidentLng], 14);
+
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+        }).addTo(map);
+
+        // Add incident marker
+        const incidentIcon = L.divIcon({
+            html: `<div class="marker-pulse-container">
+                <div class="marker-pulse"></div>
+                <div class="marker-label">🚨 EMERGENCY</div>
+               </div>`,
+            className: 'incident-marker-custom',
+            iconSize: [120, 50]
+        });
+
+        incidentMarker = L.marker([incidentLat, incidentLng], { icon: incidentIcon }).addTo(map);
+        incidentMarker.bindPopup(`
+        <b>Incident Location</b><br>
+        {{ incident.incident_type }}<br>
+        {{ incident.location_address or 'No address' }}
+    `);
+    }
+
+    function startTracking() {
+        updateTracking();
+        updateInterval = setInterval(updateTracking, 5000);
+    }
+
+    function updateTracking() {
+        fetch('/api/track/{{ incident.id }}')
+            .then(response => response.json())
+            .then(data => {
+                updateResponders(data.responders);
+                updateHelpers(data.helpers);
+                updateETA(data.responders);
+            })
+            .catch(error => console.error('Tracking error:', error));
+    }
+
+    function updateResponders(responders) {
+        // Current responder IDs in data
+        const currentIds = responders.map(r => r.id);
+
+        // Remove markers for responders no longer in tracking
+        Object.keys(responderMarkers).forEach(id => {
+            if (!currentIds.includes(parseInt(id))) {
+                map.removeLayer(responderMarkers[id]);
+                delete responderMarkers[id];
+            }
+        });
+
+        responders.forEach(responder => {
+            let bgColor = '#007bff';
+            if (responder.status === 'onscene') bgColor = '#28a745';
+            if (responder.type === 'fire') bgColor = '#dc3545';
+
+            let iconMarkup = responder.type === 'ambulance' ? '🚑' : (responder.type === 'police' ? '👮' : '🚒');
+
+            const markerIcon = L.divIcon({
+                html: `<div class="tracking-marker" style="background: ${bgColor}">
+                    <span class="marker-icon">${iconMarkup}</span>
+                    <span class="marker-name">${responder.name}</span>
+                   </div>`,
+                className: 'custom-marker',
+                iconSize: [100, 40]
+            });
+
+            if (responderMarkers[responder.id]) {
+                responderMarkers[responder.id].setLatLng([responder.lat, responder.lng]);
+                responderMarkers[responder.id].setIcon(markerIcon);
+            } else {
+                const marker = L.marker([responder.lat, responder.lng], { icon: markerIcon }).addTo(map);
+                responderMarkers[responder.id] = marker;
+            }
+
+            responderMarkers[responder.id].bindPopup(`
+            <b>${responder.name}</b><br>
+            Status: ${responder.status.toUpperCase()}<br>
+            ETA: ${responder.eta} min<br>
+            📞 ${responder.phone}
+        `);
+
+            checkProximity(responder);
+            updateResponderCard(responder);
+        });
+    }
+
+    function updateHelpers(helpers) {
+        const currentIds = helpers.map(h => h.id);
+
+        Object.keys(helperMarkers).forEach(id => {
+            if (!currentIds.includes(parseInt(id))) {
+                map.removeLayer(helperMarkers[id]);
+                delete helperMarkers[id];
+            }
+        });
+
+        helpers.forEach(helper => {
+            const markerIcon = L.divIcon({
+                html: `<div class="tracking-marker helper-marker" style="background: #17a2b8">
+                    <span class="marker-icon">👤</span>
+                    <span class="marker-name">${helper.name}</span>
+                   </div>`,
+                className: 'custom-marker',
+                iconSize: [100, 40]
+            });
+
+            if (helperMarkers[helper.id]) {
+                helperMarkers[helper.id].setLatLng([helper.lat, helper.lng]);
+            } else {
+                const marker = L.marker([helper.lat, helper.lng], { icon: markerIcon }).addTo(map);
+                helperMarkers[helper.id] = marker;
+            }
+        });
+    }
+
+    function updateETA(responders) {
+        responders.forEach(responder => {
+            const etaElement = document.getElementById(`eta-${responder.id}`);
+            if (etaElement) {
+                if (responder.status === 'onscene') {
+                    etaElement.innerHTML = '✅ Arrived on Scene';
+                    etaElement.className = 'responder-eta status-onscene';
+                } else {
+                    etaElement.innerHTML = `⏱️ ETA: ${responder.eta} minutes`;
+                    etaElement.className = 'responder-eta status-enroute';
+                }
+            }
+        });
+    }
+
+    function updateResponderCard(responder) {
+        const card = document.querySelector(`.responder-card[data-responder-id="${responder.id}"]`);
+        if (card) {
+            const statusSpan = card.querySelector('.responder-status span');
+            if (statusSpan) {
+                statusSpan.className = `status-${responder.status}`;
+                statusSpan.textContent = responder.status.charAt(0).toUpperCase() + responder.status.slice(1);
+            }
+        }
+    }
+
+    function radians(degrees) {
+        return degrees * Math.PI / 180;
+    }
+
+    function checkProximity(responder) {
+        const R = 6371;
+        const dlat = radians(responder.lat - incidentLat);
+        const dlon = radians(responder.lng - incidentLng);
+        const a = Math.sin(dlat / 2) * Math.sin(dlat / 2) +
+            Math.cos(radians(incidentLat)) * Math.cos(radians(responder.lat)) *
+            Math.sin(dlon / 2) * Math.sin(dlon / 2);
+        const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+        const distance = R * c;
+
+        if (distance < 1 && !notificationShown[responder.id]) {
+            if (Notification.permission === 'granted') {
+                new Notification('Responder Nearby', {
+                    body: `${responder.name} is within 1 km of the incident!`,
+                    icon: '/static/icons/icon-192x192.png'
+                });
+            }
+            notificationShown[responder.id] = true;
+        }
+    }
+
+    function shareTracking() {
+        const url = window.location.href;
+        if (navigator.share) {
+            navigator.share({
+                title: 'Live Emergency Tracking',
+                text: 'Track my emergency responder live on AlertAI',
+                url: url
+            });
+        } else {
+            navigator.clipboard.writeText(url);
+            alert('Tracking link copied to clipboard!');
+        }
+    }
+
+    window.addEventListener('beforeunload', () => {
+        if (updateInterval) clearInterval(updateInterval);
+    });
+</script>
+
+<style>
+    .tracking-container {
+        max-width: 1000px;
+        margin: 20px auto;
+        padding: 0 15px;
+    }
+
+    .tracking-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        margin-bottom: 25px;
+    }
+
+    .incident-type {
+        color: #666;
+        margin-top: 5px;
+        font-weight: 500;
+    }
+
+    .header-actions {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-end;
+        gap: 10px;
+    }
+
+    .share-btn {
+        padding: 5px 15px;
+        font-size: 13px;
+    }
+
+    .tracking-map {
+        height: 450px;
+        width: 100%;
+        border-radius: 12px;
+        border: 1px solid #ddd;
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+        margin-bottom: 30px;
+    }
+
+    .tracking-panel {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+        gap: 20px;
+    }
+
+    .tracking-section {
+        background: white;
+        padding: 20px;
+        border-radius: 12px;
+        border: 1px solid #eee;
+        box-shadow: 0 2px 6px rgba(0, 0, 0, 0.03);
+    }
+
+    .tracking-section h3 {
+        font-size: 18px;
+        margin-bottom: 15px;
+        padding-bottom: 10px;
+        border-bottom: 1px solid #f0f0f0;
+    }
+
+    .responder-list {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+    }
+
+    .responder-card {
+        display: flex;
+        gap: 15px;
+        padding: 15px;
+        background: #f8f9fa;
+        border-radius: 10px;
+        border-left: 5px solid #007bff;
+    }
+
+    .responder-icon {
+        font-size: 28px;
+        display: flex;
+        align-items: center;
+    }
+
+    .responder-info h4 {
+        margin: 0 0 5px 0;
+        font-size: 16px;
+    }
+
+    .responder-type {
+        font-size: 13px;
+        color: #666;
+        margin: 0;
+    }
+
+    .responder-status {
+        font-size: 13px;
+        margin: 4px 0;
+        font-weight: 500;
+    }
+
+    .responder-eta {
+        font-size: 14px;
+        font-weight: bold;
+        margin-top: 5px;
+    }
+
+    .responder-phone {
+        color: #007bff;
+        text-decoration: none;
+        font-size: 13px;
+        display: block;
+        margin-top: 5px;
+    }
+
+    .status-onscene {
+        color: #28a745;
+    }
+
+    .status-enroute {
+        color: #007bff;
+    }
+
+    .status-accepted {
+        color: #17a2b8;
+    }
+
+    .location-address {
+        font-size: 15px;
+        color: #333;
+        line-height: 1.4;
+    }
+
+    .coordinates {
+        font-size: 12px;
+        color: #999;
+        margin-top: 8px;
+    }
+
+    .safety-tips {
+        background: #fff8e1;
+        border: 1px solid #ffe082;
+        padding: 20px;
+        border-radius: 12px;
+    }
+
+    .safety-tips h4 {
+        color: #856404;
+        margin: 0 0 10px 0;
+    }
+
+    .safety-tips ul {
+        margin: 0;
+        padding-left: 20px;
+        color: #856404;
+        font-size: 14px;
+    }
+
+    .safety-tips li {
+        margin-bottom: 8px;
+    }
+
+    /* Custom Marker Styles */
+    .incident-marker-custom {
+        text-align: center;
+    }
+
+    .marker-pulse-container {
+        position: relative;
+    }
+
+    .marker-pulse {
+        position: absolute;
+        top: 12px;
+        left: 50%;
+        transform: translateX(-50%);
+        width: 25px;
+        height: 25px;
+        background: rgba(220, 53, 69, 0.4);
+        border-radius: 50%;
+        animation: pulse-ring 2s infinite;
+    }
+
+    .marker-label {
+        position: relative;
+        background: #dc3545;
+        color: white;
+        padding: 5px 12px;
+        border-radius: 20px;
+        font-weight: bold;
+        font-size: 12px;
+        border: 2px solid white;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+    }
+
+    @keyframes pulse-ring {
+        0% {
+            transform: translateX(-50%) scale(0.3);
+            opacity: 0.8;
+        }
+
+        80% {
+            transform: translateX(-50%) scale(2);
+            opacity: 0;
+        }
+
+        100% {
+            transform: translateX(-50%) scale(2);
+            opacity: 0;
+        }
+    }
+
+    .tracking-marker {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 5px 12px;
+        border-radius: 20px;
+        color: white;
+        border: 2px solid white;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+        white-space: nowrap;
+    }
+
+    .marker-name {
+        font-weight: 600;
+        font-size: 12px;
+    }
+
+    @media (max-width: 600px) {
+        .tracking-header {
+            flex-direction: column;
+        }
+
+        .header-actions {
+            align-items: flex-start;
+            margin-top: 15px;
+        }
+
+        .tracking-map {
+            height: 300px;
+        }
+    }
+</style>
+{% endblock %}
